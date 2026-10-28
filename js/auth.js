@@ -1,5 +1,6 @@
 // js/auth.js
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 import { loadWorkouts } from "./workouts.js";
 import { loadVolume } from "./volume.js";
 import { loadAcwr } from "./acwr.js";
@@ -45,7 +46,7 @@ export function initAuth() {
     const isVisible = passwordInput.type === "text";
     passwordInput.type = isVisible ? "password" : "text";
     passwordToggle.setAttribute("aria-pressed", String(!isVisible));
-    passwordToggle.setAttribute("aria-label", isVisible ? "Afficher le mot de passe" : "Masquer le mot de passe");
+    passwordToggle.setAttribute("aria-label", t(isVisible ? "Afficher le mot de passe" : "Masquer le mot de passe"));
     passwordToggleIcon.innerHTML = isVisible
       ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>'
       : '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.9 18.9 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a18.9 18.9 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>';
@@ -55,7 +56,7 @@ export function initAuth() {
     e.preventDefault();
     loginError.style.display = "none";
     loginSubmit.disabled = true;
-    loginSubmit.textContent = "Connexion…";
+    loginSubmit.textContent = t("Connexion…");
 
     try {
       await api("/api/login", {
@@ -71,7 +72,7 @@ export function initAuth() {
       loginError.style.display = "block";
     } finally {
       loginSubmit.disabled = false;
-      loginSubmit.textContent = "Se connecter";
+      loginSubmit.textContent = t("Se connecter");
     }
   });
 

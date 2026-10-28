@@ -158,3 +158,17 @@ test("toute suggestion renvoie un modèle existant", () => {
     s.alternatives.forEach((a) => assert.ok(ids.has(a), a));
   }
 });
+
+import { buildIcs, googleCalendarUrl, isValidSlot } from "../js/calendar-export.js";
+
+test("export agenda : .ics et lien Google", () => {
+  const ev = { title: "Seuil, 5x3", description: "1. Échauffement\n2. Corps", date: "2026-10-20", time: "07:30", durationSec: 3600 };
+  const ics = buildIcs(ev);
+  assert.match(ics, /DTSTART:20261020T073000\r\n/);
+  assert.match(ics, /DTEND:20261020T083000\r\n/);
+  assert.match(ics, /SUMMARY:Seuil\\, 5x3/);
+  assert.match(ics, /DESCRIPTION:1\. Échauffement\\n2\. Corps/);
+  assert.ok(ics.startsWith("BEGIN:VCALENDAR") && ics.trimEnd().endsWith("END:VCALENDAR"));
+  assert.match(googleCalendarUrl(ev), /dates=20261020T073000%2F20261020T083000/);
+  assert.ok(isValidSlot("2026-10-20", "07:30") && !isValidSlot("", "07:30"));
+});

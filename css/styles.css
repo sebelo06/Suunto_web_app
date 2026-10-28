@@ -125,10 +125,6 @@
     color: var(--ink);
     font-family: var(--sans);
     min-height: 100vh;
-    background-image:
-      radial-gradient(circle at 10% 0%, color-mix(in srgb, var(--signal) 9%, transparent), transparent 42%),
-      radial-gradient(circle at 92% 88%, color-mix(in srgb, var(--route) 7%, transparent), transparent 48%);
-    background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
     letter-spacing: -0.011em;
     font-variant-numeric: tabular-nums;   /* colonnes de chiffres alignées (tuiles, tableaux, deltas) */
@@ -153,6 +149,9 @@
     top: clamp(16px, 3vw, 28px);
     right: clamp(16px, 3vw, 32px);
     z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 
   .brand {
@@ -231,6 +230,13 @@
     box-shadow: var(--shadow-xs);
   }
   .theme-switch .icon { width: 15px; height: 15px; }
+  /* Sélecteur de langue : mêmes pastilles que le thème, avec du texte. */
+  .lang-switch button {
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
 
   main {
     width: 100%;
@@ -980,11 +986,11 @@
     display: grid;
     grid-template-rows: repeat(7, 18px);
     gap: 4px;
-    margin-top: 28px;
-    margin-right: 6px;
+    margin-top: 24px; /* = hauteur des mois (18px) + marge (6px) : aligne les jours sur les lignes de cases */
+    margin-right: 8px;
     flex-shrink: 0;
   }
-  .heatmap-days span { font-size: 12px; color: var(--muted); font-family: var(--mono); line-height: 18px; white-space: nowrap; }
+  .heatmap-days span { font-size: 12px; color: var(--muted); font-family: var(--mono); height: 18px; line-height: 18px; white-space: nowrap; }
   .heatmap-main { display: flex; flex-direction: column; }
   .heatmap-months {
     display: grid;
@@ -994,11 +1000,12 @@
     margin-bottom: 6px;
     width: max-content;
   }
-  .heatmap-months span { font-size: 12px; color: var(--muted); font-family: var(--mono); white-space: nowrap; overflow: visible; }
+  .heatmap-months { height: 18px; }
+  .heatmap-months span { font-size: 12px; color: var(--muted); font-family: var(--mono); line-height: 18px; white-space: nowrap; overflow: visible; }
   .heatmap-grid {
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(7, 1fr);
+    grid-template-rows: repeat(7, 18px);
     gap: 4px;
     width: max-content;
   }
@@ -1103,11 +1110,11 @@
   /* Carte Volume glissant : trois colonnes de cumuls (7 / 28 / 365 j) */
   .vol-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
     gap: 10px;
   }
-  @media (max-width: 640px) { .vol-grid { grid-template-columns: 1fr; } }
   .vol-col {
+    min-width: 0;
     border: 1px solid var(--panel-line);
     border-radius: var(--radius-lg, 12px);
     padding: 12px 14px;
@@ -1127,13 +1134,14 @@
     gap: 8px;
     padding: 5px 0;
   }
-  .vol-metric { font-size: 12px; color: var(--muted); flex: 1; }
-  .vol-value { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+  .vol-metric { font-size: 12px; color: var(--muted); flex: 1; white-space: nowrap; }
+  .vol-value { font-family: var(--mono); font-size: 13px; color: var(--ink); white-space: nowrap; }
   .vol-delta {
     font-family: var(--mono);
     font-size: 12px;
     min-width: 52px;
     text-align: right;
+    white-space: nowrap;
   }
   .vol-delta-up { color: var(--route-text); }
   .vol-delta-down { color: var(--muted); }   /* une baisse de volume n'est pas une alerte : neutre, pas orange marque */
@@ -1522,7 +1530,11 @@
   .pl-proj-arrow { color: var(--muted); font-size: 20px; }
   .pl-proj-empty { font-size: 13px; color: var(--muted); }
   .pl-warn { display: flex; gap: 6px; align-items: center; margin: 4px 0 0; font-size: 12.5px; color: var(--signal); }
-  .pl-section-label select { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .pl-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pl-when input { font: inherit; font-size: 13px; color: inherit; background: transparent; border: 1px solid var(--panel-line); border-radius: 8px; padding: 6px 10px; color-scheme: light dark; }
+  .pl-quick { display: inline-flex; gap: 6px; margin-left: auto; }
+  .pl-quick button { border: 1px solid var(--panel-line); background: transparent; color: inherit; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .pl-quick button:hover { border-color: var(--route); color: var(--route); }
   .pl-export-btns { display: flex; flex-wrap: wrap; gap: 8px; }
   .pl-export-btns button {
     display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--panel-line); background: transparent;

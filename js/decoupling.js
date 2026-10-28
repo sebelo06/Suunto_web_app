@@ -16,6 +16,7 @@
 // gonfler artificiellement la dérive.
 import { icon } from "./icons.js";
 import { formatPaceValue } from "./format.js";
+import { t, fmt } from "./i18n.js";
 
 // Seuils d'interprétation (Friel) et garde-fous de calcul.
 const MOVING_MS = 0.6;        // en dessous, on considère l'athlète à l'arrêt
@@ -188,15 +189,15 @@ export function computeDecoupling(hrSamples, speedSamples, {} = {}) {
 
 // Verdict lisible + tonalité couleur d'après le seuil de découplage.
 export function interpretDecoupling(value) {
-  if (value < -GOOD_MAX) return { label: "Négatif — 2e moitié plus efficiente", tone: "good" };
-  if (value <= GOOD_MAX) return { label: "Endurance aérobie solide", tone: "good" };
-  if (value <= OK_MAX) return { label: "Découplage modéré", tone: "ok" };
-  return { label: "Dérive marquée", tone: "warn" };
+  if (value < -GOOD_MAX) return { label: t("Négatif — 2e moitié plus efficiente"), tone: "good" };
+  if (value <= GOOD_MAX) return { label: t("Endurance aérobie solide"), tone: "good" };
+  if (value <= OK_MAX) return { label: t("Découplage modéré"), tone: "ok" };
+  return { label: t("Dérive marquée"), tone: "warn" };
 }
 
 function fmtPct(v) {
   const sign = v > 0 ? "+" : v < 0 ? "−" : "";
-  return `${sign}${Math.abs(v).toFixed(1).replace(".", ",")} %`;
+  return `${sign}${fmt(Math.abs(v), 1)} %`;
 }
 
 // Carte de détail. `container` = élément hôte, `result` = sortie de
@@ -212,29 +213,26 @@ export function renderDecouplingCard(container, result) {
   container.innerHTML = `
     <div class="hr-zones decoupling-card">
       <div class="hr-zones-header">
-        <div class="hr-zones-label">Découplage cardiaque</div>
+        <div class="hr-zones-label">${t("Découplage cardiaque")}</div>
         <div class="dc-head-right">
-          <span class="hr-chart-meta">Pa:HR · endurance aérobie</span>
-          <button type="button" class="dc-info-btn" id="dc-info-toggle" aria-label="Comment lire ce graphe" aria-expanded="false" title="Comment lire ce graphe">${icon("info", 15)}</button>
+          <span class="hr-chart-meta">${t("Pa:HR · endurance aérobie")}</span>
+          <button type="button" class="dc-info-btn" id="dc-info-toggle" aria-label="${t("Comment lire ce graphe")}" aria-expanded="false" title="${t("Comment lire ce graphe")}">${icon("info", 15)}</button>
         </div>
       </div>
       <div class="dc-info-pop" id="dc-info-pop" hidden>
-        <div class="dc-info-title">Comment lire le découplage</div>
-        <p>Il mesure de combien ton <b>efficience aérobie</b> (vitesse ÷ FC) se dégrade entre la
-          <b>1re et la 2e moitié</b> de la séance.</p>
+        <div class="dc-info-title">${t("Comment lire le découplage")}</div>
+        <p>${t("Il mesure de combien ton <b>efficience aérobie</b> (vitesse ÷ FC) se dégrade entre la <b>1re et la 2e moitié</b> de la séance.")}</p>
         <ul>
-          <li><b>Positif</b> : la FC grimpe pour tenir l'allure (ou l'allure baisse à FC égale) — tu «&nbsp;décroches&nbsp;».</li>
-          <li><b>≈ 0 ou négatif</b> : tu tiens (voire améliores) l'allure sans dériver.</li>
+          <li>${t("<b>Positif</b> : la FC grimpe pour tenir l'allure (ou l'allure baisse à FC égale) — tu «&nbsp;décroches&nbsp;».")}</li>
+          <li>${t("<b>≈ 0 ou négatif</b> : tu tiens (voire améliores) l'allure sans dériver.")}</li>
         </ul>
         <div class="dc-info-scale">
-          <span><i class="tone-good"></i>&lt; ${GOOD_MAX}&nbsp;% — endurance solide</span>
-          <span><i class="tone-ok"></i>${GOOD_MAX}–${OK_MAX}&nbsp;% — modéré</span>
-          <span><i class="tone-warn"></i>&gt; ${OK_MAX}&nbsp;% — dérive marquée</span>
+          <span><i class="tone-good"></i>${t("&lt; {n}&nbsp;% — endurance solide", { n: GOOD_MAX })}</span>
+          <span><i class="tone-ok"></i>${t("{a}–{b}&nbsp;% — modéré", { a: GOOD_MAX, b: OK_MAX })}</span>
+          <span><i class="tone-warn"></i>${t("&gt; {n}&nbsp;% — dérive marquée", { n: OK_MAX })}</span>
         </div>
-        <p>Les deux tuiles donnent l'allure et la FC moyennes de chaque moitié (arrêts exclus).
-          L'essentiel est la <b>tendance</b>&nbsp;: sur des sorties longues comparables, un découplage
-          qui <b>baisse au fil des semaines = endurance de base qui progresse</b>.</p>
-        <p class="dc-info-fine">N'apparaît que pour un effort continu ≥ 20 min avec GPS. Méthode Friel.</p>
+        <p>${t("Les deux tuiles donnent l'allure et la FC moyennes de chaque moitié (arrêts exclus). L'essentiel est la <b>tendance</b>&nbsp;: sur des sorties longues comparables, un découplage qui <b>baisse au fil des semaines = endurance de base qui progresse</b>.")}</p>
+        <p class="dc-info-fine">${t("N'apparaît que pour un effort continu ≥ 20 min avec GPS. Méthode Friel.")}</p>
       </div>
       <div class="decoupling-main">
         <div class="decoupling-value tone-${verdict.tone}">${fmtPct(value)}</div>
@@ -245,18 +243,17 @@ export function renderDecouplingCard(container, result) {
       </div>
       <div class="decoupling-halves">
         <div class="dc-half">
-          <span class="dc-half-tag">1re moitié</span>
+          <span class="dc-half-tag">${t("1re moitié")}</span>
           <span class="dc-half-vals">${formatPaceValue(pace1)} · ${h1} bpm</span>
         </div>
         <span class="dc-arrow">${icon("chevronRight", 14)}</span>
         <div class="dc-half">
-          <span class="dc-half-tag">2e moitié</span>
+          <span class="dc-half-tag">${t("2e moitié")}</span>
           <span class="dc-half-vals">${formatPaceValue(pace2)} · ${h2} bpm</span>
         </div>
       </div>
       <div class="decoupling-note">
-        Écart d'efficience aérobie (vitesse ÷ FC) entre les deux moitiés à effort d'endurance.
-        Sous ${GOOD_MAX} % l'allure tient à FC stable&nbsp;; suivi dans le temps, un découplage en baisse = progrès.
+        ${t("Écart d'efficience aérobie (vitesse ÷ FC) entre les deux moitiés à effort d'endurance. Sous {n} % l'allure tient à FC stable&nbsp;; suivi dans le temps, un découplage en baisse = progrès.", { n: GOOD_MAX })}
       </div>
     </div>
   `;

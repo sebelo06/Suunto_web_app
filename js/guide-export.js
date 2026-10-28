@@ -13,6 +13,7 @@
 //   - tout texte affiché sur la montre est réduit à l'ASCII et tronqué : son jeu
 //     de caractères est limité.
 import { STEP_KINDS, describeDuration, resolveHrRange, flattenPlan } from "./workout-plan.js";
+import { t } from "./i18n.js";
 
 const LIMITS = { name: 60, description: 256, shortDescription: 23, owner: 64, stepTitle: 13, fieldTitle: 12, noteText: 54 };
 
@@ -32,13 +33,13 @@ export function toWatchText(str, max) {
   return max ? ascii.slice(0, max).trim() : ascii;
 }
 
-function targetField(target, hr, title = "FC cible") {
+function targetField(target, hr, title = t("FC cible")) {
   if (hr) return { type: "targetHeartRate", title: toWatchText(title, LIMITS.fieldTitle), value: hr.mid, min: hr.min, max: hr.max };
   if (target?.type === "pace") {
     // Le Guide exprime l'allure cible en vitesse (m/s) : min = le plus lent.
     const slow = 1000 / target.slow;
     const fast = 1000 / target.fast;
-    return { type: "targetPace", title: toWatchText("Allure", LIMITS.fieldTitle), value: +((slow + fast) / 2).toFixed(3), min: +slow.toFixed(3), max: +fast.toFixed(3) };
+    return { type: "targetPace", title: toWatchText(t("Allure"), LIMITS.fieldTitle), value: +((slow + fast) / 2).toFixed(3), min: +slow.toFixed(3), max: +fast.toFixed(3) };
   }
   return null;
 }
@@ -50,15 +51,15 @@ function toFieldsStep(st, ctx, isLast) {
 
   const fields = [
     isTime
-      ? { type: "stepDurationCountdown", title: "Reste", value: st.duration.seconds }
-      : { type: "stepDistanceCountdown", title: "Reste", value: st.duration.meters },
+      ? { type: "stepDurationCountdown", title: t("Reste"), value: st.duration.seconds }
+      : { type: "stepDistanceCountdown", title: t("Reste"), value: st.duration.meters },
   ];
   const target = targetField(st.target, hr);
   if (target) fields.push(target);
-  fields.push({ type: "heartRate", title: "FC moy", window: "manualLap", aggregate: "average" });
+  fields.push({ type: "heartRate", title: t("FC moy"), window: "manualLap", aggregate: "average" });
 
-  const label = STEP_KINDS[st.kind]?.label ?? "Etape";
-  const hrTxt = hr ? ` FC ${hr.min}-${hr.max}` : "";
+  const label = STEP_KINDS[st.kind]?.label ?? t("Etape");
+  const hrTxt = hr ? ` ${t("FC")} ${hr.min}-${hr.max}` : "";
   const out = {
     type: "fields",
     title: toWatchText(label, LIMITS.stepTitle),
@@ -106,12 +107,12 @@ export function planToGuide(plan, ctx = {}, { owner = "Suivi Suunto (perso)", ur
     return toFieldsStep(item, ctx, isLastItem);
   });
 
-  const name = toWatchText(plan.name || "Seance", LIMITS.name) || "Seance";
+  const name = toWatchText(plan.name || t("Seance"), LIMITS.name) || t("Seance");
   return {
     type: "sequence",
     name,
     description: toWatchText(`${name} : ${summarize(plan)}`, LIMITS.description),
-    shortDescription: toWatchText(plan.name || "Seance", LIMITS.shortDescription) || "Seance",
+    shortDescription: toWatchText(plan.name || t("Seance"), LIMITS.shortDescription) || t("Seance"),
     owner: toWatchText(owner, LIMITS.owner),
     url,
     usage: "workout",
@@ -126,41 +127,41 @@ export function validateGuide(guide, plan = null, ctx = {}) {
   const errors = [];
   const warnings = [];
   const len = (v, lo, hi, label) => {
-    if (typeof v !== "string" || v.length < lo || v.length > hi) errors.push(`${label} : ${lo} à ${hi} caractères requis`);
+    if (typeof v !== "string" || v.length < lo || v.length > hi) errors.push(t("{label} : {lo} à {hi} caractères requis", { label, lo, hi }));
   };
-  if (guide.type !== "sequence") errors.push('type doit valoir "sequence"');
-  if (guide.usage !== "workout") errors.push('usage doit valoir "workout"');
+  if (guide.type !== "sequence") errors.push(t('type doit valoir "sequence"'));
+  if (guide.usage !== "workout") errors.push(t('usage doit valoir "workout"'));
   len(guide.name, 1, LIMITS.name, "name");
   len(guide.description, 1, LIMITS.description, "description");
   len(guide.shortDescription, 1, LIMITS.shortDescription, "shortDescription");
   len(guide.owner, 1, LIMITS.owner, "owner");
   len(guide.url, 1, 256, "url");
-  if (!guide.steps?.length || guide.steps.length > 1000) errors.push("steps : 1 à 1000 étapes");
+  if (!guide.steps?.length || guide.steps.length > 1000) errors.push(t("steps : 1 à 1000 étapes"));
 
   const checkFields = (s, path) => {
-    if (s.title && s.title.length > LIMITS.stepTitle) errors.push(`${path}.title dépasse ${LIMITS.stepTitle} caractères`);
-    if (!s.fields?.length) errors.push(`${path} : aucun champ à afficher`);
+    if (s.title && s.title.length > LIMITS.stepTitle) errors.push(t("{path}.title dépasse {max} caractères", { path, max: LIMITS.stepTitle }));
+    if (!s.fields?.length) errors.push(t("{path} : aucun champ à afficher", { path }));
     (s.fields || []).forEach((f, i) => {
-      if (f.title && f.title.length > LIMITS.fieldTitle) errors.push(`${path}.fields[${i}].title dépasse ${LIMITS.fieldTitle} caractères`);
-      if (f.type?.startsWith("target") && !(f.min <= f.value && f.value <= f.max)) errors.push(`${path}.fields[${i}] : min <= value <= max attendu`);
+      if (f.title && f.title.length > LIMITS.fieldTitle) errors.push(t("{path}.fields[{i}].title dépasse {max} caractères", { path, i, max: LIMITS.fieldTitle }));
+      if (f.type?.startsWith("target") && !(f.min <= f.value && f.value <= f.max)) errors.push(t("{path}.fields[{i}] : min <= value <= max attendu", { path, i }));
     });
     if (s.notification && (s.notification.title.length > LIMITS.stepTitle || s.notification.text.length > LIMITS.noteText)) {
-      errors.push(`${path}.notification dépasse 13 / 54 caractères`);
+      errors.push(t("{path}.notification dépasse 13 / 54 caractères", { path }));
     }
   };
   (guide.steps || []).forEach((s, i) => {
     if (s.type === "fields") checkFields(s, `steps[${i}]`);
     else if (s.type === "repeat") {
-      if (!(s.times >= 1 && s.times <= 100)) errors.push(`steps[${i}].times : 1 à 100`);
-      (s.steps || []).forEach((c, j) => (c.type === "fields" ? checkFields(c, `steps[${i}].steps[${j}]`) : errors.push(`steps[${i}].steps[${j}] : étapes simples uniquement dans une répétition`)));
-    } else errors.push(`steps[${i}] : type "${s.type}" inconnu`);
+      if (!(s.times >= 1 && s.times <= 100)) errors.push(t("steps[{i}].times : 1 à 100", { i }));
+      (s.steps || []).forEach((c, j) => (c.type === "fields" ? checkFields(c, `steps[${i}].steps[${j}]`) : errors.push(t("steps[{i}].steps[{j}] : étapes simples uniquement dans une répétition", { i, j }))));
+    } else errors.push(t('steps[{i}] : type "{type}" inconnu', { i, type: s.type }));
   });
 
   if (plan && !ctx.maxHr && flattenPlan(plan).some((st) => st.target?.type === "hrZone")) {
-    warnings.push("FC max inconnue : les cibles de zone ne sont pas exportées (aucune séance avec FC dans l'historique).");
+    warnings.push(t("FC max inconnue : les cibles de zone ne sont pas exportées (aucune séance avec FC dans l'historique)."));
   }
   if (plan && flattenPlan(plan).some((st) => st.target?.type === "none")) {
-    warnings.push("Certaines étapes n'ont pas de cible : la montre n'affichera que la durée.");
+    warnings.push(t("Certaines étapes n'ont pas de cible : la montre n'affichera que la durée."));
   }
   return { errors, warnings };
 }
@@ -231,7 +232,7 @@ export function makeIconPng(label = "S") {
   g.textBaseline = "middle";
   g.fillText(label.slice(0, 2).toUpperCase(), size / 2, size / 2 + 8);
   return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? b.arrayBuffer().then((ab) => resolve(new Uint8Array(ab))) : reject(new Error("Icône non générée"))), "image/png");
+    canvas.toBlob((b) => (b ? b.arrayBuffer().then((ab) => resolve(new Uint8Array(ab))) : reject(new Error(t("Icône non générée")))), "image/png");
   });
 }
 

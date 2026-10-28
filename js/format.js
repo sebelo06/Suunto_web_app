@@ -1,9 +1,11 @@
 // js/format.js
+import { t } from "./i18n.js";
+
 export function formatDuration(seconds) {
   const totalMin = Math.round(seconds / 60);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  return h > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${m} min`;
+  return h > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${m} ${t("min")}`;
 }
 
 export function formatDistance(meters) {

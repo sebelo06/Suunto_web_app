@@ -9,6 +9,7 @@
 import { icon } from "./icons.js";
 import { escapeHtml } from "./dom.js";
 import { formatDuration, formatDistance, formatClock } from "./format.js";
+import { t, fmt } from "./i18n.js";
 
 const grid = document.getElementById("wellness-tiles");
 
@@ -87,17 +88,17 @@ function bestPredicted10k() {
 // ---------------------------------------------------------------------------
 const CATALOG = [
   {
-    id: "recovery", label: "Récupération", icon: "zap",
+    id: "recovery", label: t("Récupération"), icon: "zap",
     accent: "var(--signal)", defaultOn: true, featured: true,
     value: () => (data.recovery?.balance != null ? Math.round(data.recovery.balance * 100) + "%" : null),
   },
   {
-    id: "sleep", label: "Sommeil (dernière nuit)", icon: "moon",
+    id: "sleep", label: t("Sommeil (dernière nuit)"), icon: "moon",
     accent: "var(--route)", defaultOn: true,
     value: () => (data.sleepNight ? formatDuration(data.sleepNight.duration) : null),
   },
   {
-    id: "sleepQuality", label: "Qualité de sommeil", icon: "sparkles",
+    id: "sleepQuality", label: t("Qualité de sommeil"), icon: "sparkles",
     accent: "var(--accent-gold)", defaultOn: true,
     value: () => (data.sleepNight?.quality != null ? Math.round(data.sleepNight.quality * 100) + "%" : null),
   },
@@ -105,7 +106,7 @@ const CATALOG = [
     id: "week", icon: "calendar", accent: "var(--accent-sky)", defaultOn: true,
     label: () => {
       const s = weekStats();
-      return s ? `Cette semaine · ${s.count} séance${s.count > 1 ? "s" : ""}` : "Cette semaine";
+      return s ? t("Cette semaine") + " · " + t(s.count > 1 ? "{n} séances" : "{n} séance", { n: s.count }) : t("Cette semaine");
     },
     value: () => {
       const s = weekStats();
@@ -113,7 +114,7 @@ const CATALOG = [
     },
   },
   {
-    id: "monthDistance", label: "Distance (ce mois)", icon: "activity",
+    id: "monthDistance", label: t("Distance (ce mois)"), icon: "activity",
     accent: "var(--signal)", defaultOn: true,
     value: () => {
       const d = monthDistance();
@@ -121,43 +122,43 @@ const CATALOG = [
     },
   },
   {
-    id: "restingHr", label: "FC au repos (nuit)", icon: "heart",
+    id: "restingHr", label: t("FC au repos (nuit)"), icon: "heart",
     accent: "var(--danger)", defaultOn: true,
     value: () => (data.sleepNight?.hrMin != null ? Math.round(data.sleepNight.hrMin) + " bpm" : null),
   },
   {
-    id: "hrv", label: "VFC (nuit)", icon: "pulse",
+    id: "hrv", label: t("VFC (nuit)"), icon: "pulse",
     accent: "var(--accent-sky)", defaultOn: false,
     value: () => (data.sleepNight?.avgHrv != null ? Math.round(data.sleepNight.avgHrv) + " ms" : null),
   },
   {
-    id: "deepSleep", label: "Sommeil profond", icon: "moon",
+    id: "deepSleep", label: t("Sommeil profond"), icon: "moon",
     accent: "var(--accent-sky)", defaultOn: false,
     value: () => (data.sleepNight?.deepSleepDuration != null ? formatDuration(data.sleepNight.deepSleepDuration) : null),
   },
   {
-    id: "remSleep", label: "Sommeil paradoxal (REM)", icon: "sparkles",
+    id: "remSleep", label: t("Sommeil paradoxal (REM)"), icon: "sparkles",
     accent: "var(--accent-gold)", defaultOn: false,
     value: () => (data.sleepNight?.remSleepDuration != null ? formatDuration(data.sleepNight.remSleepDuration) : null),
   },
   {
-    id: "steps", label: "Pas (aujourd'hui)", icon: "activity",
+    id: "steps", label: t("Pas (aujourd'hui)"), icon: "activity",
     accent: "var(--signal)", defaultOn: false,
     value: () => {
       const a = todayActivity();
-      return a ? Math.round(a.steps).toLocaleString("fr-FR") : null;
+      return a ? fmt(a.steps) : null;
     },
   },
   {
-    id: "energy", label: "Énergie (aujourd'hui)", icon: "zap",
+    id: "energy", label: t("Énergie (aujourd'hui)"), icon: "zap",
     accent: "var(--danger)", defaultOn: false,
     value: () => {
       const a = todayActivity();
-      return a ? Math.round(a.kcal).toLocaleString("fr-FR") + " kcal" : null;
+      return a ? fmt(a.kcal) + " kcal" : null;
     },
   },
   {
-    id: "racePrediction", label: "Prédiction 10 km", icon: "target",
+    id: "racePrediction", label: t("Prédiction 10 km"), icon: "target",
     accent: "var(--accent-gold)", defaultOn: false,
     value: () => {
       const t = bestPredicted10k();
@@ -222,11 +223,11 @@ function panelHtml() {
       </label>`;
   }).join("");
   return `
-    <div class="kpi-config-panel" id="kpi-config-panel" role="dialog" aria-label="Choix des indicateurs">
+    <div class="kpi-config-panel" id="kpi-config-panel" role="dialog" aria-label="${t("Choix des indicateurs")}">
       <div class="kpi-config-head">
-        <span>Indicateurs affichés</span>
+        <span>${t("Indicateurs affichés")}</span>
         <span class="kpi-config-count">${selection.length}/${MAX_KPIS}</span>
-        <button type="button" class="kpi-config-close" id="kpi-config-close" aria-label="Fermer">${icon("close", 16)}</button>
+        <button type="button" class="kpi-config-close" id="kpi-config-close" aria-label="${t("Fermer")}">${icon("close", 16)}</button>
       </div>
       <div class="kpi-config-list">${rows}</div>
     </div>`;
@@ -249,7 +250,7 @@ export function renderKpiTiles() {
   const addTile = `
     <button type="button" class="stat-tile kpi-add-tile" id="kpi-add-tile" aria-haspopup="dialog" aria-expanded="${panelOpen}">
       <span class="tile-icon">${icon("plus", 18)}</span>
-      <div class="label">Ajouter / retirer</div>
+      <div class="label">${t("Ajouter / retirer")}</div>
     </button>`;
 
   grid.innerHTML = tiles + addTile + (panelOpen ? panelHtml() : "");

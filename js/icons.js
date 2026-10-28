@@ -2,10 +2,11 @@
 //
 // Icônes SVG (remplacent les emojis comme icônes d'UI) et correspondance
 // avec l'enum SuuntoActivityType de la librairie.
+import { t } from "./i18n.js";
 
 export const ACTIVITY_NAMES = {
-  0: "Marche", 1: "Course à pied", 2: "Vélo", 3: "Ski de fond",
-  10: "VTT", 11: "Randonnée", 12: "Roller",
+  0: t("Marche"), 1: t("Course à pied"), 2: t("Vélo"), 3: t("Ski de fond"),
+  10: t("VTT"), 11: t("Randonnée"), 12: t("Roller"),
 };
 export const ACTIVITY_ICONS = {
   0: "walk", 1: "run", 2: "bike", 3: "ski",

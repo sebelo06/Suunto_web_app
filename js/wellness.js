@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { renderLineChart } from "./charts.js";
 import { updateReadinessWellness } from "./readiness.js";
 import { updateKpiData } from "./kpi.js";
+import { t, getLocale } from "./i18n.js";
 
 // Même principe que renderTrendChart, pour la durée de sommeil des
 // dernières nuits (triées du plus ancien au plus récent).
@@ -12,11 +13,11 @@ function renderSleepTrend(nights) {
   const recent = nights.slice(0, 8).reverse();
   const items = recent.map((n) => ({
     value: (n.entryData?.duration || 0) / 3600,
-    label: new Date(n.entryData?.bedtimeStart || n.timestamp).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }),
+    label: new Date(n.entryData?.bedtimeStart || n.timestamp).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" }),
   }));
   const sleepColor = getComputedStyle(document.documentElement).getPropertyValue("--route").trim() || "#4fd1c0";
   renderLineChart(trendCard, items, { color: sleepColor, formatValue: (v) => `${v.toFixed(1)} h` });
-  if (trendHint) trendHint.textContent = items.length ? "Heures dormies des 8 dernières nuits" : "";
+  if (trendHint) trendHint.textContent = items.length ? t("Heures dormies des 8 dernières nuits") : "";
 }
 
 export async function loadWellness() {

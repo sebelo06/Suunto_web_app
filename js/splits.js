@@ -7,6 +7,7 @@
 import { normalizeLocationSamples } from "./decoupling.js";
 import { icon } from "./icons.js";
 import { formatPaceValue } from "./format.js";
+import { t, fmt as num } from "./i18n.js";
 
 const EARTH_R = 6371000;
 const MIN_PARTIAL_M = 100;
@@ -107,10 +108,10 @@ export function renderSplitsCard(container, splits, { activityId } = {}) {
   const rows = splits
     .map((s) => {
       const partial = s.dist < 900;
-      const label = partial ? `${(s.dist / 1000).toFixed(2).replace(".", ",")}` : String(s.km);
+      const label = partial ? num(s.dist / 1000, 2) : String(s.km);
       const cls = flat || partial ? "" : s === best ? " is-best" : s === worst ? " is-worst" : "";
       return `
-        <div class="split-row${cls}"${partial ? ' title="Dernier kilomètre incomplet"' : ""}>
+        <div class="split-row${cls}"${partial ? ` title="${t("Dernier kilomètre incomplet")}"` : ""}>
           <span class="split-km">${label}</span>
           <span class="split-bar"><i style="width:${width(s).toFixed(1)}%"></i></span>
           <span class="split-pace">${fmt(s.secPerKm)}</span>
@@ -122,8 +123,8 @@ export function renderSplitsCard(container, splits, { activityId } = {}) {
   container.innerHTML = `
     <div class="hr-zones splits">
       <div class="hr-zones-header">
-        <div class="hr-zones-label">${icon("activity", 14)} Splits par kilomètre</div>
-        <div class="hr-chart-meta">${flat ? `régulier · ${fmt(best.secPerKm)}` : `${cycling ? "max" : "meilleur"} ${fmt(best.secPerKm)} · ${cycling ? "min" : "plus lent"} ${fmt(worst.secPerKm)}`}</div>
+        <div class="hr-zones-label">${icon("activity", 14)} ${t("Splits par kilomètre")}</div>
+        <div class="hr-chart-meta">${flat ? `${t("régulier")} · ${fmt(best.secPerKm)}` : `${t(cycling ? "max" : "meilleur")} ${fmt(best.secPerKm)} · ${t(cycling ? "min" : "plus lent")} ${fmt(worst.secPerKm)}`}</div>
       </div>
       <div class="split-list${splits.length > 24 ? " is-long" : ""}">${rows}</div>
     </div>`;

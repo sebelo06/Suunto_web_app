@@ -13,6 +13,7 @@ import { loadHistory } from "./history.js";
 import { icon } from "./icons.js";
 import { formatDuration } from "./format.js";
 import { zoneTimesFor, resolveMaxHr } from "./training-load.js";
+import { t, fmt, getLocale } from "./i18n.js";
 
 const HISTORY_PAGE = 40;   // taille de page du fetch dédié
 const MAX_PAGES = 6;       // garde-fou : ≤ 240 séances
@@ -23,7 +24,7 @@ const MAX_WEEKS = 12;      // nombre de semaines affichées
 // de séance pour une lecture cohérente d'un écran à l'autre. La logique de
 // calcul vit dans training-load.js ; ici on ne garde que l'UI.
 const HR_ZONE_COLORS = ["#4fa3c9", "#49c6b5", "#e8c547", "#ff9c4a", "#e5484d"];
-const HR_ZONE_NAMES = ["Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5"];
+const HR_ZONE_NAMES = [1, 2, 3, 4, 5].map((n) => t("Zone {n}", { n }));
 
 function fetchHistory() {
   return loadHistory({ minDays: TARGET_DAYS, maxPages: MAX_PAGES });
@@ -73,7 +74,7 @@ export function buildWeeklyZones(workouts) {
     const times = byWeek.get(cur.getTime()) || [0, 0, 0, 0, 0];
     out.push({
       start: new Date(cur),
-      label: cur.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }),
+      label: cur.toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" }),
       times,
       total: times.reduce((a, b) => a + b, 0),
     });
@@ -95,8 +96,8 @@ function niceCeilSec(sec) {
 // haut en "h", ce qui donnait un axe aux unités mélangées.
 function axisTime(sec, useHours) {
   if (sec <= 0) return "0";
-  if (useHours) return `${(Math.round((sec / 3600) * 10) / 10).toString().replace(".", ",")} h`;
-  return `${Math.round(sec / 60)} min`;
+  if (useHours) return `${fmt(Math.round((sec / 3600) * 10) / 10, 1).replace(/[.,]0$/, "")} h`;
+  return `${Math.round(sec / 60)} ${t("min")}`;
 }
 
 // Graphe en barres empilées : une colonne par semaine, segments Z1 (bas) → Z5
@@ -142,7 +143,7 @@ function renderStackedBars(container, weeks) {
           const h = (sec / axisMax) * plotH;
           yTop -= h;
           const pct = Math.round((sec / w.total) * 100);
-          const tip = `Sem. ${w.label} · ${HR_ZONE_NAMES[z]} · ${formatDuration(Math.round(sec))} · ${pct}%`;
+          const tip = `${t("Sem.")} ${w.label} · ${HR_ZONE_NAMES[z]} · ${formatDuration(Math.round(sec))} · ${pct}%`;
           return `<rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${HR_ZONE_COLORS[z]}" data-tip="${tip}"><title>${tip}</title></rect>`;
         })
         .join("");
@@ -169,7 +170,7 @@ export function renderHrWeekCard(card, workouts) {
   const weeks = all.slice(-MAX_WEEKS);
 
   if (!weeks.some((w) => w.total > 0)) {
-    card.innerHTML = `<div class="empty" style="padding:8px 0 2px;"><span class="empty-icon">${icon("activity", 26)}</span>Pas encore assez de données de fréquence cardiaque pour une distribution hebdo.</div>`;
+    card.innerHTML = `<div class="empty" style="padding:8px 0 2px;"><span class="empty-icon">${icon("activity", 26)}</span>${t("Pas encore assez de données de fréquence cardiaque pour une distribution hebdo.")}</div>`;
     return;
   }
 
@@ -193,7 +194,7 @@ export function renderHrWeekCard(card, workouts) {
       if (delta > 0.03) { arrow = " ↗"; cls = "hr-week-up"; }
       else if (delta < -0.03) { arrow = " ↘"; cls = "hr-week-down"; }
     }
-    trendNote = `<span class="hr-week-high ${cls}">Haute intensité (Z4–Z5) : <b>${pct}&nbsp;%</b>${arrow}</span>`;
+    trendNote = `<span class="hr-week-high ${cls}">${t("Haute intensité (Z4–Z5) :")} <b>${pct}&nbsp;%</b>${arrow}</span>`;
   }
 
   const legend = HR_ZONE_NAMES
@@ -202,7 +203,7 @@ export function renderHrWeekCard(card, workouts) {
 
   card.innerHTML = `
     <div class="hr-week-head">
-      <span class="hr-week-sub">${active.length} semaine${active.length > 1 ? "s" : ""} actives · temps par zone</span>
+      <span class="hr-week-sub">${t(active.length > 1 ? "{n} semaines actives · temps par zone" : "{n} semaine active · temps par zone", { n: active.length })}</span>
       ${trendNote}
     </div>
     <div id="hr-week-chart"></div>

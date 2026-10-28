@@ -14,11 +14,12 @@ import { icon, ACTIVITY_NAMES } from "./icons.js";
 import { formatDuration } from "./format.js";
 import { buildDailyLoad, computeAcwr } from "./training-load.js";
 import { infoPop, wireInfoPops } from "./info-pop.js";
+import { t } from "./i18n.js";
 
 const READINESS_INFO = infoPop(
-  "Forme du jour",
-  `<p>Un indice qui croise ta <b>récupération</b> (FC de repos, variabilité), ton <b>sommeil</b> et ta <b>charge récente</b>.</p>` +
-  `<p>Plus il est élevé, plus ton corps est prêt pour une séance intense. Indicateur d'aide, pas un avis médical.</p>`
+  t("Forme du jour"),
+  `<p>${t("Un indice qui croise ta <b>récupération</b> (FC de repos, variabilité), ton <b>sommeil</b> et ta <b>charge récente</b>.")}</p>` +
+  `<p>${t("Plus il est élevé, plus ton corps est prêt pour une séance intense. Indicateur d'aide, pas un avis médical.")}</p>`
 );
 
 let recoveryBalance = null; // 0..1
@@ -129,9 +130,9 @@ function render() {
   const effort = recentEffort(workouts);
 
   const comps = [
-    { label: "Récupération", score: recScore, weight: 0.45 },
-    { label: "Sommeil", score: slpScore, weight: 0.35 },
-    { label: "Fraîcheur", score: ldScore, weight: 0.2 },
+    { label: t("Récupération"), score: recScore, weight: 0.45 },
+    { label: t("Sommeil"), score: slpScore, weight: 0.35 },
+    { label: t("Fraîcheur"), score: ldScore, weight: 0.2 },
   ];
   const present = comps.filter((c) => c.score != null);
 
@@ -139,7 +140,7 @@ function render() {
     // Rien d'exploitable : on n'affiche le vide qu'une fois les deux
     // sources revenues, pour ne pas flasher un état vide transitoire.
     if (wellnessReceived && workoutsReceived) {
-      card.innerHTML = `<div class="empty"><span class="empty-icon">${icon("gauge", 28)}</span>Pas encore assez de données pour évaluer ta forme du jour.</div>`;
+      card.innerHTML = `<div class="empty"><span class="empty-icon">${icon("gauge", 28)}</span>${t("Pas encore assez de données pour évaluer ta forme du jour.")}</div>`;
     }
     return;
   }
@@ -158,29 +159,29 @@ function render() {
   if (score >= 66) {
     level = "fresh";
     accent = "var(--route)";
-    stateLabel = "Reposé";
-    reco = "Bon jour pour une séance intense — fractionné ou seuil, si tu le sens.";
+    stateLabel = t("Reposé");
+    reco = t("Bon jour pour une séance intense — fractionné ou seuil, si tu le sens.");
   } else if (score >= 45) {
     level = "neutral";
     accent = "var(--accent-gold)";
-    stateLabel = "Neutre";
-    reco = "Vise une séance modérée : endurance ou footing facile en Z2.";
+    stateLabel = t("Neutre");
+    reco = t("Vise une séance modérée : endurance ou footing facile en Z2.");
   } else {
     level = "tired";
     accent = "var(--signal)";
-    stateLabel = "Fatigué";
-    reco = "Lève le pied — repos ou sortie très facile en récupération active.";
+    stateLabel = t("Fatigué");
+    reco = t("Lève le pied — repos ou sortie très facile en récupération active.");
   }
 
   // Séance récente : le stimulus est pris, on remplace la reco "va
   // t'entraîner" par un message d'assimilation qui référence la séance.
   // Ton prudent : on ne bloque pas la double-séance.
   if (effort) {
-    stateLabel = "Séance encaissée";
-    const name = (ACTIVITY_NAMES[effort.workout.activityId] || "séance").toLowerCase();
+    stateLabel = t("Séance encaissée");
+    const name = (ACTIVITY_NAMES[effort.workout.activityId] || t("séance")).toLowerCase();
     const dur = formatDuration(effort.workout.totalTime || 0);
-    const dayWord = effort.isToday ? "aujourd'hui" : "récemment";
-    reco = `Déjà ${dur} de ${name} ${dayWord} — laisse ton corps assimiler : repos ou récup active (marche, mobilité). Si tu remets ça, garde-la facile.`;
+    const dayWord = t(effort.isToday ? "aujourd'hui" : "récemment");
+    reco = t("Déjà {dur} de {name} {dayWord} — laisse ton corps assimiler : repos ou récup active (marche, mobilité). Si tu remets ça, garde-la facile.", { dur, name, dayWord });
   }
 
   // Raison en une ligne = transparence, sur laquelle repose la
@@ -189,25 +190,25 @@ function render() {
   const factors = [];
   if (recScore != null) {
     const pct = Math.round(recoveryBalance * 100);
-    factors.push({ score: recScore, good: `récup à ${pct} %`, bad: `récupération basse (${pct} %)` });
+    factors.push({ score: recScore, good: t("récup à {pct} %", { pct }), bad: t("récupération basse ({pct} %)", { pct }) });
   }
   if (slpScore != null) {
-    const durTxt = sleepDuration != null ? formatDuration(sleepDuration) : `qualité ${Math.round(sleepQuality * 100)} %`;
+    const durTxt = sleepDuration != null ? formatDuration(sleepDuration) : t("qualité {pct} %", { pct: Math.round(sleepQuality * 100) });
     const shortNight = sleepDuration != null && sleepDuration / 3600 < 6.5;
-    factors.push({ score: slpScore, good: `nuit de ${durTxt}`, bad: shortNight ? `nuit courte (${durTxt})` : "sommeil de qualité moyenne" });
+    factors.push({ score: slpScore, good: t("nuit de {dur}", { dur: durTxt }), bad: shortNight ? t("nuit courte ({dur})", { dur: durTxt }) : t("sommeil de qualité moyenne") });
   }
   if (ldScore != null) {
-    factors.push({ score: ldScore, good: "charge maîtrisée", bad: "charge élevée cette semaine" });
+    factors.push({ score: ldScore, good: t("charge maîtrisée"), bad: t("charge élevée cette semaine") });
   }
   const sorted = [...factors].sort((a, b) => a.score - b.score);
   let reason;
   if (effort && effort.penalty >= 1) {
-    reason = `Score abaissé après l'effort — il remonte d'ici ~${effort.remainingH} h.`;
+    reason = t("Score abaissé après l'effort — il remonte d'ici ~{h} h.", { h: effort.remainingH });
   } else if (level === "fresh") {
-    reason = "Points forts : " + [...sorted].reverse().slice(0, 2).map((f) => f.good).join(" · ");
+    reason = t("Points forts : ") + [...sorted].reverse().slice(0, 2).map((f) => f.good).join(" · ");
   } else {
     const neg = sorted.filter((f) => f.score < 60).slice(0, 2);
-    reason = (neg.length ? "À surveiller : " : "Bilan : ") + (neg.length ? neg.map((f) => f.bad) : sorted.slice(0, 1).map((f) => f.good)).join(" · ");
+    reason = t(neg.length ? "À surveiller : " : "Bilan : ") + (neg.length ? neg.map((f) => f.bad) : sorted.slice(0, 1).map((f) => f.good)).join(" · ");
   }
 
   const R = 40;
@@ -218,7 +219,7 @@ function render() {
   card.innerHTML = `
     <div class="readiness-head">
       <span class="tile-icon">${icon("gauge", 18)}</span>
-      <span class="readiness-title">Forme du jour</span>
+      <span class="readiness-title">${t("Forme du jour")}</span>
       ${READINESS_INFO}
     </div>
     <div class="readiness-main">

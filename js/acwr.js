@@ -13,11 +13,12 @@ import { icon } from "./icons.js";
 import { renderLineChart } from "./charts.js";
 import { buildDailyLoad, computeAcwr, acwrTrend, ACWR_CHRONIC_DAYS } from "./training-load.js";
 import { infoPop, wireInfoPops } from "./info-pop.js";
+import { t, fmt, getLocale } from "./i18n.js";
 
 const ACWR_INFO = infoPop(
-  "ACWR — charge aiguë / chronique",
-  `<p>Rapport entre ta charge des <b>7 derniers jours</b> et ta charge moyenne des <b>4 dernières semaines</b>.</p>` +
-  `<p><b>0,8 à 1,3</b> : progression maîtrisée. <b>Au-delà de 1,5</b> : montée de charge trop rapide, risque de blessure accru.</p>`
+  t("ACWR — charge aiguë / chronique"),
+  `<p>${t("Rapport entre ta charge des <b>7 derniers jours</b> et ta charge moyenne des <b>4 dernières semaines</b>.")}</p>` +
+  `<p>${t("<b>0,8 à 1,3</b> : progression maîtrisée. <b>Au-delà de 1,5</b> : montée de charge trop rapide, risque de blessure accru.")}</p>`
 );
 
 const HISTORY_PAGE = 40;   // taille de page du fetch dédié
@@ -53,7 +54,7 @@ function bandHtml(ratio) {
   const left = ((clamped - BAND_MIN) / span) * 100;
   const marker = ratio == null ? "" : `<div class="acwr-band-marker" style="left:${left}%"></div>`;
   const ticks = [0.8, 1.3, 1.5]
-    .map((t) => `<span style="left:${((t - BAND_MIN) / span) * 100}%">${t.toString().replace(".", ",")}</span>`)
+    .map((v) => `<span style="left:${((v - BAND_MIN) / span) * 100}%">${fmt(v, 1)}</span>`)
     .join("");
   return `<div class="acwr-band">${segments}${marker}</div><div class="acwr-band-ticks">${ticks}</div>`;
 }
@@ -65,12 +66,12 @@ export function renderAcwrCard(card, workouts) {
 
   if (acwr.ratio == null) {
     card.innerHTML = `
-      <div class="acwr-head"><span class="tile-icon">${icon("activity", 18)}</span><span class="acwr-title">Charge &amp; risque</span></div>
-      <div class="empty" style="padding:8px 0 2px;"><span class="empty-icon">${icon("activity", 26)}</span>Pas encore assez d'historique pour évaluer la charge.</div>`;
+      <div class="acwr-head"><span class="tile-icon">${icon("activity", 18)}</span><span class="acwr-title">${t("Charge & risque")}</span></div>
+      <div class="empty" style="padding:8px 0 2px;"><span class="empty-icon">${icon("activity", 26)}</span>${t("Pas encore assez d'historique pour évaluer la charge.")}</div>`;
     return;
   }
 
-  const ratioTxt = acwr.ratio.toFixed(2).replace(".", ",");
+  const ratioTxt = fmt(acwr.ratio, 2);
 
   // Courbe de tendance : ACWR jour par jour sur la fenêtre récente.
   const trend = acwrTrend(series).slice(-TREND_DAYS);
@@ -79,8 +80,8 @@ export function renderAcwrCard(card, workouts) {
   card.innerHTML = `
     <div class="acwr-head">
       <span class="tile-icon">${icon("activity", 18)}</span>
-      <span class="acwr-title">Charge &amp; risque</span>
-      <span class="acwr-sub-range">${totalDays} j d'historique</span>
+      <span class="acwr-title">${t("Charge & risque")}</span>
+      <span class="acwr-sub-range">${t("{n} j d'historique", { n: totalDays })}</span>
       ${ACWR_INFO}
     </div>
     <div class="acwr-main">
@@ -91,13 +92,13 @@ export function renderAcwrCard(card, workouts) {
       <div class="acwr-detail">
         ${bandHtml(acwr.ratio)}
         <div class="acwr-values">
-          <span><b>${Math.round(acwr.acute)}</b> aiguë · 7 j</span>
-          <span><b>${Math.round(acwr.chronic)}</b> chronique · hebdo</span>
+          <span><b>${Math.round(acwr.acute)}</b> ${t("aiguë · 7 j")}</span>
+          <span><b>${Math.round(acwr.chronic)}</b> ${t("chronique · hebdo")}</span>
         </div>
       </div>
     </div>
-    ${acwr.reliable ? "" : `<div class="acwr-note">${icon("alertTriangle", 13)} Base chronique incomplète (&lt; ${ACWR_CHRONIC_DAYS} j) — indicatif.</div>`}
-    <div class="acwr-trend-label">Tendance ACWR</div>
+    ${acwr.reliable ? "" : `<div class="acwr-note">${icon("alertTriangle", 13)} ${t("Base chronique incomplète (< {n} j) — indicatif.", { n: ACWR_CHRONIC_DAYS })}</div>`}
+    <div class="acwr-trend-label">${t("Tendance ACWR")}</div>
     <div id="acwr-trend"></div>
   `;
 
@@ -105,11 +106,11 @@ export function renderAcwrCard(card, workouts) {
   // `date` est une chaîne ISO "AAAA-MM-JJ" : on ajoute une heure locale pour
   // éviter le décalage d'un jour dû à l'interprétation UTC de la date seule.
   const fmtDate = (iso) =>
-    new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+    new Date(`${iso}T00:00:00`).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" });
   renderLineChart(
     trendEl,
     trend.map((p) => ({ label: fmtDate(p.date), value: p.ratio })),
-    { color, formatValue: (v) => v.toFixed(2).replace(".", ",") }
+    { color, formatValue: (v) => fmt(v, 2) }
   );
   wireInfoPops(card);
 }
@@ -122,7 +123,7 @@ export async function loadAcwr() {
     renderAcwrCard(card, workouts);
   } catch (err) {
     card.innerHTML = `
-      <div class="acwr-head"><span class="tile-icon">${icon("activity", 18)}</span><span class="acwr-title">Charge &amp; risque</span></div>
+      <div class="acwr-head"><span class="tile-icon">${icon("activity", 18)}</span><span class="acwr-title">${t("Charge & risque")}</span></div>
       <div class="empty" style="padding:8px 0 2px;"><span class="empty-icon">${icon("alertTriangle", 26)}</span>${err.message}</div>`;
   }
 }

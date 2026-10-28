@@ -1,5 +1,7 @@
 # Suivi Suunto — application desktop
 
+**Français** · [English](README.en.md)
+
 Application de bureau (Electron) pour suivre ses données Suunto : séances,
 sommeil, récupération, évolution des métriques, et éditeur d'itinéraire avec
 snap-to-road et export GPX.
@@ -198,9 +200,22 @@ obtenu par un filtre CSS appliqué aux tuiles.
 
 - `npm run dev` — lance le backend seul en watch (`node --watch server.js`) sur
   `http://localhost:3000`, utile pour itérer sur l'API sans relancer Electron.
-- `npm test` — lance les tests unitaires du planificateur (`test/`, `node --test`).
+- `npm test` — lance les tests unitaires (`test/`, `node --test`), dont la couverture de la traduction.
 - Le frontend n'a pas d'étape de build : édite `js/`, `css/`, `index.html` et
   recharge la fenêtre (`Cmd/Ctrl+R`).
 - Posture de sécurité de la fenêtre : `nodeIntegration: false` et
   `contextIsolation: true` — le renderer n'a aucun accès Node. Les liens
   externes s'ouvrent dans le navigateur système.
+
+### Traduire l'interface
+
+L'app est disponible en **français et en anglais** (sélecteur FR / EN en haut de
+page ; par défaut, la langue du navigateur). Le français est la langue source :
+la clé de traduction **est** le texte français.
+
+- Code JS : `t("Texte français")`, avec paramètres `t("{n} séances", { n })`
+  (`js/i18n.js`). Nombres et dates : `fmt()` / `getLocale()`.
+- HTML statique (`index.html`) : traduit automatiquement au chargement.
+- Les textes anglais sont dans `js/locales/en.js`. Une clé absente retombe sur le
+  français, et `npm test` échoue si un `t()`, un texte HTML ou un message d'erreur
+  du backend n'a pas d'entrée anglaise.
