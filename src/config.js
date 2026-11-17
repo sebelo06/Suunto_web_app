@@ -25,11 +25,33 @@ const FRONTEND_ORIGINS = process.env.FRONTEND_ORIGIN
 
 const DEMO = ["1", "true"].includes(String(process.env.SUUNTO_DEMO || "").toLowerCase());
 
+const PORT = Number(process.env.PORT) || 3000;
+
+// API officielle Suunto (apizone.suunto.com > Profile). L'URI de retour doit
+// correspondre EXACTEMENT à celle déclarée dans les réglages OAuth du portail.
+const SUUNTO = {
+  clientId: process.env.SUUNTO_CLIENT_ID || "",
+  clientSecret: process.env.SUUNTO_CLIENT_SECRET || "",
+  subscriptionKey: process.env.SUUNTO_SUBSCRIPTION_KEY || "",
+  redirectUri: process.env.SUUNTO_REDIRECT_URI || `http://localhost:${PORT}/api/oauth/callback`,
+  oauthBase: process.env.SUUNTO_OAUTH_BASE || "https://cloudapi-oauth.suunto.com",
+  apiBase: process.env.SUUNTO_API_BASE || "https://cloudapi.suunto.com",
+};
+SUUNTO.configured = Boolean(SUUNTO.clientId && SUUNTO.clientSecret && SUUNTO.subscriptionKey);
+
+if (!DEMO && !SUUNTO.configured) {
+  console.warn(
+    "[suunto] SUUNTO_CLIENT_ID / SUUNTO_CLIENT_SECRET / SUUNTO_SUBSCRIPTION_KEY manquants : " +
+      "la connexion Suunto échouera (voir .env.example)."
+  );
+}
+
 module.exports = {
   DEMO,
+  SUUNTO,
   NODE_ENV,
   isProduction,
-  PORT: process.env.PORT || 3000,
+  PORT,
   FRONTEND_ORIGIN: FRONTEND_ORIGINS,
   SESSION_SECRET,
 };

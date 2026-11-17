@@ -7,6 +7,8 @@
 //
 // Aucun appel réseau, aucun compte Suunto.
 
+const { encodePolyline } = require("../utils/polyline");
+
 const DEMO_USERNAME = "demo-athlete";
 const HISTORY_DAYS = 240;
 
@@ -35,30 +37,6 @@ function haversine(a, b) {
   return 2 * 6371000 * Math.asin(Math.sqrt(s));
 }
 
-// Encodeur d'encoded polyline (Google, précision 5) — l'inverse du décodeur
-// de js/map.js.
-function encodePolyline(points) {
-  let prevLat = 0;
-  let prevLng = 0;
-  let out = "";
-  const enc = (value) => {
-    let v = value < 0 ? ~(value << 1) : value << 1;
-    let s = "";
-    while (v >= 0x20) {
-      s += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
-      v >>= 5;
-    }
-    return s + String.fromCharCode(v + 63);
-  };
-  for (const p of points) {
-    const lat = Math.round(p.lat * 1e5);
-    const lng = Math.round(p.lng * 1e5);
-    out += enc(lat - prevLat) + enc(lng - prevLng);
-    prevLat = lat;
-    prevLng = lng;
-  }
-  return out;
-}
 
 // Profils par activité. `share` = poids dans le tirage, `km` = plage de
 // distance, `speed` = m/s, `ascentPerKm` = D+ moyen, `hrPct` = intensité
@@ -357,24 +335,6 @@ function generateActivity(now) {
   return entries;
 }
 
-// Phases de sommeil de la dernière nuit : cycles léger → profond → REM.
-function generateSleepStages(sleep) {
-  const night = sleep.find((e) => !e.entryData.isNap);
-  if (!night) return [];
-  const rnd = mulberry32(31337);
-  const out = [];
-  let t = new Date(night.entryData.bedtimeStart).getTime();
-  const end = new Date(night.entryData.bedtimeEnd).getTime();
-  const cycle = ["LIGHT", "DEEP", "LIGHT", "REM"];
-  for (let i = 0; t < end; i++) {
-    const stage = rnd() < 0.06 ? "AWAKE" : cycle[i % cycle.length];
-    const duration = Math.min(Math.round(between(rnd, 600, 2400)), Math.round((end - t) / 1000));
-    out.push({ timestamp: new Date(t).toISOString(), entryData: { stage, duration } });
-    t += duration * 1000;
-  }
-  return out;
-}
-
 let cache = null;
 
 // Les données sont générées une fois au premier appel (par rapport à
@@ -388,7 +348,6 @@ function getDemoData() {
       workouts,
       byKey: new Map(workouts.map((w) => [w.workoutKey, w])),
       sleep,
-      sleepStages: generateSleepStages(sleep),
       activity: generateActivity(now),
       recovery: generateRecovery(now),
       dataByKey: new Map(),

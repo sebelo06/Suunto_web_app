@@ -26,7 +26,7 @@ async function loadOverviewRoutes() {
   overviewStatus.textContent = t("Chargement des séances…");
 
   try {
-    const workouts = await api("/api/workouts?limit=50");
+    const workouts = await api("/api/workouts?limit=50&routes=1");
     const withRoute = workouts.filter((w) => w.polyline);
 
     if (!withRoute.length) {

@@ -7,11 +7,11 @@ metric trends, and a route editor with snap-to-road and GPX export. The
 interface is available in **French and English** (see [Language](#language)).
 
 Everything runs **locally on your machine**: the Electron window embeds an
-Express backend that wraps `suunto-api-wrapper` and serves the frontend
-(HTML/CSS/JS, native ES modules, no build step). Backend and frontend share the
-**same origin** (`http://localhost:<port>`, port picked dynamically) — so there
-is no CORS, no network configuration and no remote server to manage. Your
-Suunto credentials never leave your machine.
+Express backend that calls the **official Suunto API** (OAuth 2) and serves the
+frontend (HTML/CSS/JS, native ES modules, no build step). Backend and frontend
+share the **same origin** (`http://localhost:3000`) — so there is no CORS, no
+network configuration and no remote server to manage. Your Suunto password is
+only ever entered on Suunto's website.
 
 ## Installation (users)
 
@@ -54,9 +54,19 @@ npm install
 npm run desktop
 ```
 
-A native window opens. On first launch, sign in with your Suunto email /
-password. The login is then **stored encrypted** (see below): next time, the
-app reopens already signed in.
+A native window opens. On first launch, click **“Sign in with Suunto”**: the
+Suunto page opens, you sign in there and authorise the app. The login is then
+**stored encrypted** (see below): next time, the app reopens already signed in.
+
+### Suunto API credentials
+
+The backend needs the credentials of the app registered on
+[apizone.suunto.com](https://apizone.suunto.com) (*Profile*), in `.env` (see
+`.env.example`): `SUUNTO_CLIENT_ID`, `SUUNTO_CLIENT_SECRET` and
+`SUUNTO_SUBSCRIPTION_KEY`. The redirect URI registered on the portal must be
+exactly `http://localhost:3000/api/oauth/callback` (both the web backend and the
+desktop app listen on port 3000). In web development, `SUUNTO_DEV_TOKEN_FILE`
+keeps you signed in across `npm run dev` restarts.
 
 ## Demo mode (no Suunto account)
 
@@ -92,15 +102,15 @@ pushing a `v*` tag).
 
 ## Sign-in and privacy
 
-- The **password is never stored**. At login it is used once to obtain a
-  `sessionKey` (a bearer token revocable on Suunto's side) from the API.
-- This `sessionKey` is persisted in the app's `userData` folder, **encrypted at
-  rest** with Electron's `safeStorage` (backed by macOS Keychain / Windows DPAPI
-  / Linux libsecret) — see `electron/persistence.js`.
-- At startup, if a valid credential exists, the app restores the session
-  without asking for the password again (see the `/session` route in
-  `src/routes/auth.js`).
-- “Sign out” erases the persisted credential.
+- **OAuth 2** sign-in: the password is only entered on Suunto's page; the app
+  never sees it. It receives an access token (24 h) and a refresh token, both
+  revocable on Suunto's side.
+- On desktop, these tokens are persisted in the app's `userData` folder,
+  **encrypted at rest** with Electron's `safeStorage` (backed by macOS Keychain /
+  Windows DPAPI / Linux libsecret) — see `electron/persistence.js`.
+- The access token is refreshed automatically (`src/suunto/client.js`): the app
+  reopens already signed in.
+- “Sign out” erases the persisted tokens.
 
 ## Architecture
 
@@ -114,14 +124,14 @@ responsibility), `css/styles.css`, `index.html`.
 
 | Method | Route | Description |
 | ------- | ------------------------ | ------------------------------------------- |
-| POST | `/api/login` | `{ email, password }` → opens the session |
+| GET | `/api/oauth/start` | Redirects to the Suunto authorisation page |
+| GET | `/api/oauth/callback` | Return from Suunto: opens the session |
 | POST | `/api/logout` | Destroys the session and the persisted credential |
 | GET | `/api/session` | Tells whether the app is already authenticated |
 | GET | `/api/workouts?limit=20` | Latest workouts |
 | GET | `/api/wellness/sleep` | Sleep data |
 | GET | `/api/wellness/recovery` | Recovery / stress |
 | GET | `/api/wellness/activity` | 24/7 activity (steps, energy); `?since=<ms>`, 7 days by default |
-| GET | `/api/wellness/sleepstages` | Sleep stages; `?since=<ms>` |
 | POST | `/api/guides` | `{ guide, icon, guideId? }` → creates or replaces a SuuntoPlus Guide on the account |
 | POST | `/api/route/snap` | `{ points: [{lat,lng}], activityType }` → snaps the route to paths (BRouter) |
 

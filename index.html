@@ -69,28 +69,10 @@
         </div>
         <div class="login-card">
           <h2>Connexion</h2>
-          <p class="sub">Connecte ton compte Suunto — tes identifiants ne quittent jamais ton navigateur autrement que vers ton propre serveur.</p>
+          <p class="sub">Tu seras redirigé vers Suunto pour autoriser l'accès à tes données. Ton mot de passe n'est saisi que sur le site de Suunto.</p>
 
-          <form id="login-form">
-            <div class="field">
-              <label for="email">Email</label>
-              <input id="email" type="email" autocomplete="username" required />
-            </div>
-            <div class="field">
-              <label for="password">Mot de passe</label>
-              <div class="field-password-wrap">
-                <input id="password" type="password" autocomplete="current-password" required />
-                <button type="button" class="password-toggle" id="password-toggle" aria-label="Afficher le mot de passe" aria-pressed="false">
-                  <svg id="password-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                    <circle cx="12" cy="12" r="3"></circle>
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <button class="primary" type="submit" id="login-submit">Se connecter</button>
-            <p id="login-error" role="alert" aria-live="assertive"></p>
-          </form>
+          <button class="primary" type="button" id="login-submit">Se connecter avec Suunto</button>
+          <p id="login-error" role="alert" aria-live="assertive"></p>
         </div>
       </div>
     </section>

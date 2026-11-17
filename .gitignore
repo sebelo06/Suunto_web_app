@@ -7,3 +7,6 @@ node_modules/
 
 # Sorties de packaging electron-builder
 dist/
+
+# Jetons OAuth Suunto du mode dev (SUUNTO_DEV_TOKEN_FILE)
+.suunto-tokens.json

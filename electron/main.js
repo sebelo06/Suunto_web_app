@@ -8,13 +8,25 @@
 // quel. On garde une posture sécurisée : pas de nodeIntegration, isolation
 // du contexte activée — le renderer n'a besoin d'aucun accès Node.
 
-const { app, BrowserWindow, shell } = require("electron");
+// En développement (`npm run desktop`), lit .env comme le serveur web : les
+// identifiants de l'API Suunto (SUUNTO_*) en viennent.
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
+
+const { app, BrowserWindow, dialog, shell } = require("electron");
 const { startServer } = require("./server");
 
 let serverHandle = null;
 
 async function createWindow() {
-  const { server, port } = await startServer();
+  let started;
+  try {
+    started = await startServer();
+  } catch (err) {
+    dialog.showErrorBox("Suivi Suunto", err.message);
+    app.quit();
+    return;
+  }
+  const { server, port } = started;
   serverHandle = server;
 
   const win = new BrowserWindow({

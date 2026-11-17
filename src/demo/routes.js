@@ -18,7 +18,7 @@ router.use((req, res, next) => {
 });
 
 router.get("/session", (req, res) => res.json({ authenticated: true }));
-router.post("/login", (req, res) => res.json({ ok: true }));
+router.get("/oauth/start", (req, res) => res.redirect(req.get("referer") || "/"));
 router.post("/logout", (req, res) => res.json({ ok: true }));
 
 router.get("/workouts", (req, res) => {
@@ -42,7 +42,6 @@ router.get("/workouts/:username/:key/data", (req, res) => {
 router.get("/wellness/sleep", (req, res) => res.json(getDemoData().sleep));
 router.get("/wellness/recovery", (req, res) => res.json(getDemoData().recovery));
 router.get("/wellness/activity", (req, res) => res.json(getDemoData().activity));
-router.get("/wellness/sleepstages", (req, res) => res.json(getDemoData().sleepStages));
 
 // Envoi de guide : simulé (rien n'est écrit nulle part).
 router.post("/guides", (req, res) => {

@@ -1,8 +1,8 @@
 // src/stores/sessionPersistence.js
 //
-// Seam de persistance du credential de session (email + sessionKey Suunto),
-// pour survivre à un redémarrage du process. On persiste le sessionKey — un
-// jeton bearer révocable — plutôt que le mot de passe, qui n'est jamais stocké.
+// Seam de persistance des jetons OAuth Suunto (access + refresh token), pour
+// survivre à un redémarrage du process. Ces jetons sont révocables par
+// l'utilisateur côté Suunto ; aucun mot de passe n'est jamais manipulé.
 //
 // Par défaut AUCUN adaptateur n'est branché : c'est un no-op total, donc le
 // déploiement web se comporte exactement comme avant (session en mémoire,
@@ -10,8 +10,8 @@
 // chiffré via `use()` au démarrage.
 //
 // Interface d'un adaptateur :
-//   save({ email, sessionKey })  -> void   (persiste le credential)
-//   load()                       -> { email, sessionKey } | null
+//   save({ accessToken, refreshToken, expiresAt, user }) -> void
+//   load()  -> { accessToken, refreshToken, expiresAt, user } | null
 //   clear()                      -> void   (efface le credential)
 
 let adapter = null;
@@ -21,7 +21,7 @@ module.exports = {
     adapter = impl;
   },
   save(credential) {
-    if (adapter && credential && credential.sessionKey) adapter.save(credential);
+    if (adapter && credential && credential.accessToken) adapter.save(credential);
   },
   load() {
     return adapter ? adapter.load() : null;
