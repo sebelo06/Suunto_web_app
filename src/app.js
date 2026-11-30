@@ -17,11 +17,18 @@ const routeRoutes = require("./routes/route");
 
 const app = express();
 
+// Hébergé derrière le proxy HTTPS de Render : on fait confiance au premier
+// saut pour X-Forwarded-Proto / X-Forwarded-For (cookie secure, rate limit par IP).
+if (config.TRUST_PROXY) app.set("trust proxy", 1);
+
 // API pure consommée en cross-origin par le frontend : pas besoin de la
 // CSP par défaut de helmet pensée pour du HTML servi par ce process.
 app.use(helmet({ contentSecurityPolicy: false }));
 
 app.use(express.json());
+
+// Sonde de santé (Render healthCheckPath) : hors /api, donc hors rate limit.
+app.get("/healthz", (req, res) => res.type("text").send("ok"));
 
 // Autorise le frontend (servi sur un autre port) à appeler ce backend
 // et à envoyer le cookie de session.
