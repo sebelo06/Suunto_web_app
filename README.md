@@ -127,6 +127,28 @@ sont pas signés : Windows affiche SmartScreen (« Informations complémentaires
 Exécuter quand même »), et macOS demande clic droit → « Ouvrir » (ou
 `xattr -cr "/Applications/Suivi Suunto.app"` si l'app est dite « endommagée »).
 
+## Déployer sur Render (version web)
+
+Le fichier [`render.yaml`](render.yaml) est un Blueprint Render : un seul
+service web Node qui sert l'API et le frontend sur la même origine HTTPS.
+
+1. Sur Render : **New → Blueprint**, choisir ce dépôt et la branche.
+2. Renseigner `SUUNTO_CLIENT_ID`, `SUUNTO_CLIENT_SECRET` et
+   `SUUNTO_SUBSCRIPTION_KEY` quand Render les demande. `SESSION_SECRET` est
+   généré automatiquement.
+3. Sur apizone.suunto.com (OAuth application settings), déclarer l'URI de retour
+   `https://<nom-du-service>.onrender.com/api/oauth/callback`. Le serveur la
+   déduit de `RENDER_EXTERNAL_URL` ; `SUUNTO_REDIRECT_URI` la remplace (domaine
+   personnalisé, par ex.).
+
+Limites de la version web :
+- Les sessions sont **en mémoire** : un redéploiement, ou la mise en veille du
+  plan gratuit après 15 min sans visite, déconnecte (il suffit de se reconnecter).
+- **Toute personne qui a l'URL** peut se connecter avec son propre compte Suunto,
+  via vos identifiants d'API. Chaque session ne voit que les données de son compte.
+
+Pour tester ce mode en local : `SUUNTO_DEMO=1 SERVE_FRONTEND=1 npm start`.
+
 ## Connexion et confidentialité
 
 - Connexion par **OAuth 2** : le mot de passe n'est saisi que sur la page de

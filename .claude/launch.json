@@ -30,6 +30,18 @@
         "start:demo"
       ],
       "port": 3000
+    },
+    {
+      "name": "render-demo",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "SUUNTO_DEMO=1",
+        "SERVE_FRONTEND=1",
+        "PORT=3100",
+        "node",
+        "server.js"
+      ],
+      "port": 3100
     }
   ]
 }

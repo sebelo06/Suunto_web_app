@@ -1,0 +1,38 @@
+# Blueprint Render : https://render.com/docs/blueprint-spec
+#
+# Un seul service web Node qui sert l'API (/api/*) ET le frontend (index.html,
+# js/, css/, images/) sur la même origine HTTPS.
+#
+# Après la création du Blueprint :
+#  1. Renseigner SUUNTO_CLIENT_ID / SUUNTO_CLIENT_SECRET / SUUNTO_SUBSCRIPTION_KEY
+#     (demandés à la création, jamais committés).
+#  2. Déclarer sur apizone.suunto.com (OAuth application settings) l'URI de retour
+#     https://<nom-du-service>.onrender.com/api/oauth/callback
+#     (déduite automatiquement de RENDER_EXTERNAL_URL ; SUUNTO_REDIRECT_URI la
+#     remplace si besoin, ex. domaine personnalisé).
+services:
+  - type: web
+    name: suivi-suunto
+    runtime: node
+    plan: free
+    region: frankfurt
+    # --omit=dev : pas d'Electron ni d'electron-builder sur le serveur.
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      - key: SERVE_FRONTEND
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SUUNTO_CLIENT_ID
+        sync: false
+      - key: SUUNTO_CLIENT_SECRET
+        sync: false
+      - key: SUUNTO_SUBSCRIPTION_KEY
+        sync: false

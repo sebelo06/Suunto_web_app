@@ -100,6 +100,17 @@ See the [French README](README.md#créer-un-installeur) for details on signing,
 icons and the GitHub Releases workflow (`.github/workflows/release.yml`, run by
 pushing a `v*` tag).
 
+## Deploy to Render (web version)
+
+[`render.yaml`](render.yaml) is a Render Blueprint: one Node web service serving
+both the API and the frontend on the same HTTPS origin. Create it with
+**New → Blueprint**, enter the three `SUUNTO_*` values when asked
+(`SESSION_SECRET` is generated), and register
+`https://<service-name>.onrender.com/api/oauth/callback` as the redirect URI on
+apizone.suunto.com. Sessions live in memory (a redeploy or free-plan sleep signs
+you out), and anyone with the URL can sign in with their own Suunto account
+through your API credentials. Details in the [French README](README.md#déployer-sur-render-version-web).
+
 ## Sign-in and privacy
 
 - **OAuth 2** sign-in: the password is only entered on Suunto's page; the app

@@ -15,4 +15,7 @@ if (process.env.SUUNTO_DEV_TOKEN_FILE && !config.isProduction && !config.DEMO) {
   console.log(`[dev] Jetons Suunto persistés dans ${process.env.SUUNTO_DEV_TOKEN_FILE}`);
 }
 
+// Déploiement web (Render) : le frontend est servi par ce même process.
+if (config.SERVE_FRONTEND) require("./src/frontend").mountFrontend(app);
+
 app.listen(config.PORT, () => console.log(`Serveur démarré sur http://localhost:${config.PORT}`));

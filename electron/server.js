@@ -10,13 +10,9 @@
 // renvoie sur http://localhost:<port>/api/oauth/callback, qui doit être
 // exactement l'URI déclarée sur le portail Suunto. On patche à la volée le
 // <meta name="api-base"> de index.html pour qu'il pointe sur ce port, sans
-// toucher au fichier sur disque.
+// toucher au fichier sur disque (voir src/frontend.js, partagé avec le web).
 
-const fs = require("fs");
-const path = require("path");
-const express = require("express");
-
-const ROOT = path.join(__dirname, "..");
+const { mountFrontend } = require("../src/frontend");
 
 function startServer() {
   // Active la persistance de session chiffrée (mode desktop uniquement).
@@ -29,22 +25,9 @@ function startServer() {
   // On réutilise l'app Express telle quelle : middlewares, session, routes /api.
   const app = require("../src/app");
 
-  // index.html patché : on injecte l'origine réelle du serveur embarqué dans
-  // le meta api-base, pour que le frontend tape le backend en same-origin.
-  app.get("/", (req, res, next) => {
-    fs.readFile(path.join(ROOT, "index.html"), "utf8", (err, html) => {
-      if (err) return next(err);
-      const origin = `http://localhost:${req.socket.localPort}`;
-      const patched = html.replace(
-        /<meta name="api-base" content="[^"]*"\s*\/?>/,
-        `<meta name="api-base" content="${origin}" />`
-      );
-      res.type("html").send(patched);
-    });
-  });
-
-  // Le reste du frontend (js/, css/, images/) en statique.
-  app.use(express.static(ROOT));
+  // Frontend servi par le même process, origine http://localhost:<port>
+  // (celle que charge la fenêtre Electron et que vise l'URI de retour OAuth).
+  mountFrontend(app, { originFor: (req) => `http://localhost:${req.socket.localPort}` });
 
   return new Promise((resolve, reject) => {
     const { PORT } = require("../src/config");
