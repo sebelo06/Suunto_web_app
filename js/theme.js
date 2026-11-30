@@ -1,5 +1,6 @@
 // js/theme.js
 import { state } from "./state.js";
+import { t } from "./i18n.js";
 
 // Fond de carte principal : OpenStreetMap standard, gratuit et SANS clé API.
 // (CARTO a supprimé son fond gratuit ; ses tuiles renvoient désormais une
@@ -54,7 +55,7 @@ export function addTileLayer(map) {
   const sport = makeSportTileLayer().addTo(map); // CyclOSM : fond par défaut
   const osm = makeOsmTileLayer();
   L.control
-    .layers({ "Course/Vélo": sport, Carte: base, Relief: topo, OpenStreetMap: osm }, null, { position: "topright", collapsed: true })
+    .layers({ [t("Course/Vélo")]: sport, [t("Carte")]: base, [t("Relief")]: topo, OpenStreetMap: osm }, null, { position: "topright", collapsed: true })
     .addTo(map);
   return sport;
 }

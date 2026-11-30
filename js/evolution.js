@@ -9,6 +9,7 @@ import { escapeHtml } from "./dom.js";
 import { formatDuration, formatPaceValue } from "./format.js";
 import { renderLineChart } from "./charts.js";
 import { readHrZoneThresholds } from "./training-load.js";
+import { t, getLocale } from "./i18n.js";
 
 function aggDistance(items) { return items.reduce((s, w) => s + (w.totalDistance || 0), 0) / 1000; }
 function aggCount(items) { return items.length; }
@@ -143,17 +144,17 @@ function aggAerobicEfficiency(items) {
 }
 
 const EVO_METRICS = {
-  distance: { label: "Distance", color: "#ff6a3d", compute: aggDistance, format: (v) => v.toFixed(1) + " km", higherIsBetter: true },
-  count: { label: "Séances", color: "#4fa3c9", compute: aggCount, format: (v) => String(v), higherIsBetter: true },
-  duration: { label: "Durée", color: "#49c6b5", compute: aggDuration, format: (v) => formatDuration(v), higherIsBetter: true },
-  pace: { label: "Allure /km", color: "#e8c547", compute: aggPace, format: formatPaceValue, higherIsBetter: false },
-  hr: { label: "FC moyenne", color: "#e5484d", compute: aggHr, format: (v) => Math.round(v) + " bpm", higherIsBetter: false },
-  ascent: { label: "Dénivelé +", color: "#ff9c4a", compute: aggAscent, format: (v) => Math.round(v) + " m", higherIsBetter: true },
-  vo2max: { label: "VO2max effectif", color: "#8e6fe8", compute: aggVo2max, format: (v) => v.toFixed(1) + " ml/kg/min", higherIsBetter: true },
-  aerobicEff: { label: "Efficience aérobie", color: "#3dd68c", compute: aggAerobicEfficiency, format: (v) => v.toFixed(2) + " m/min/bpm", higherIsBetter: true },
+  distance: { label: t("Distance"), color: "#ff6a3d", compute: aggDistance, format: (v) => v.toFixed(1) + " km", higherIsBetter: true },
+  count: { label: t("Séances"), color: "#4fa3c9", compute: aggCount, format: (v) => String(v), higherIsBetter: true },
+  duration: { label: t("Durée"), color: "#49c6b5", compute: aggDuration, format: (v) => formatDuration(v), higherIsBetter: true },
+  pace: { label: t("Allure /km"), color: "#e8c547", compute: aggPace, format: formatPaceValue, higherIsBetter: false },
+  hr: { label: t("FC moyenne"), color: "#e5484d", compute: aggHr, format: (v) => Math.round(v) + " bpm", higherIsBetter: false },
+  ascent: { label: t("Dénivelé +"), color: "#ff9c4a", compute: aggAscent, format: (v) => Math.round(v) + " m", higherIsBetter: true },
+  vo2max: { label: t("VO2max effectif"), color: "#8e6fe8", compute: aggVo2max, format: (v) => v.toFixed(1) + " ml/kg/min", higherIsBetter: true },
+  aerobicEff: { label: t("Efficience aérobie"), color: "#3dd68c", compute: aggAerobicEfficiency, format: (v) => v.toFixed(2) + " m/min/bpm", higherIsBetter: true },
 };
 const EVO_PERIOD_COUNT = 8;
-const EVO_PERIOD_LABELS = { week: "semaine", month: "mois", year: "année" };
+const EVO_PERIOD_LABELS = { week: t("semaine"), month: t("mois"), year: t("année") };
 
 function readStoredEvoPeriod() { try { return localStorage.getItem("suunto-evo-period"); } catch { return null; } }
 function writeStoredEvoPeriod(v) { try { localStorage.setItem("suunto-evo-period", v); } catch { /* ignore */ } }
@@ -202,9 +203,9 @@ function evoPeriodAfter(date, granularity) {
   return d;
 }
 function evoPeriodLabel(date, granularity) {
-  if (granularity === "week") return date.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
-  if (granularity === "month") return date.toLocaleDateString("fr-FR", { month: "short", year: "2-digit" });
-  return date.toLocaleDateString("fr-FR", { year: "numeric" });
+  if (granularity === "week") return date.toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" });
+  if (granularity === "month") return date.toLocaleDateString(getLocale(), { month: "short", year: "2-digit" });
+  return date.toLocaleDateString(getLocale(), { year: "numeric" });
 }
 
 // Génère les N dernières périodes calendaires (même sans séance dedans,
@@ -266,9 +267,9 @@ function renderEvoSportPicker() {
   }
 
   const chips = [
-    `<button type="button" class="evo-sport-chip ${evoSport === "all" ? "active" : ""}" aria-pressed="${evoSport === "all"}" data-sport="all">Tous les sports</button>`,
+    `<button type="button" class="evo-sport-chip ${evoSport === "all" ? "active" : ""}" aria-pressed="${evoSport === "all"}" data-sport="all">${t("Tous les sports")}</button>`,
     ...sports.map((id) => {
-      const label = ACTIVITY_NAMES[id] || `Sport ${id}`;
+      const label = ACTIVITY_NAMES[id] || t("Sport {id}", { id });
       const iconName = ACTIVITY_ICONS[id] || "medal";
       return `<button type="button" class="evo-sport-chip ${evoSport === String(id) ? "active" : ""}" aria-pressed="${evoSport === String(id)}" data-sport="${id}">${icon(iconName, 14)}${label}</button>`;
     }),
@@ -308,11 +309,11 @@ export function renderEvolution() {
     const items = chrono.map((p) => ({ value: primary.compute(p.items) ?? 0, label: evoPeriodLabel(p.start, evoPeriod) }));
     renderLineChart(chart, items, { color: primary.color, formatValue: (v) => primary.format(v) });
   }
-  if (chartHint) chartHint.textContent = primary ? `${primary.label} par ${EVO_PERIOD_LABELS[evoPeriod]}` : "";
+  if (chartHint) chartHint.textContent = primary ? t("{metric} par {period}", { metric: primary.label, period: EVO_PERIOD_LABELS[evoPeriod] }) : "";
 
   const thead = table.querySelector("thead");
   const tbody = table.querySelector("tbody");
-  thead.innerHTML = `<tr><th>Période</th>${evoMetrics.map((k) => `<th>${EVO_METRICS[k].label}</th>`).join("")}</tr>`;
+  thead.innerHTML = `<tr><th>${t("Période")}</th>${evoMetrics.map((k) => `<th>${EVO_METRICS[k].label}</th>`).join("")}</tr>`;
 
   const now = Date.now();
   const rowsHtml = periodsDesc
@@ -337,7 +338,7 @@ export function renderEvolution() {
             if (Math.abs(pct) >= 1) {
               const up = pct > 0;
               const positive = m.higherIsBetter ? up : !up;
-              delta = `<span class="evo-delta ${positive ? "up" : "down"}"${isCurrent ? ' title="Comparé aux mêmes jours de la période précédente"' : ""}>${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(0)}%</span>`;
+              delta = `<span class="evo-delta ${positive ? "up" : "down"}"${isCurrent ? ` title="${t("Comparé aux mêmes jours de la période précédente")}"` : ""}>${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(0)}%</span>`;
             }
           }
           return `<td>${val == null ? "—" : m.format(val)}${delta}</td>`;
@@ -347,10 +348,10 @@ export function renderEvolution() {
     })
     .join("");
 
-  tbody.innerHTML = rowsHtml || `<tr><td style="padding:16px;">Pas encore de données${evoSport !== "all" ? " pour ce sport" : ""}.</td></tr>`;
+  tbody.innerHTML = rowsHtml || `<tr><td style="padding:16px;">${t(evoSport !== "all" ? "Pas encore de données pour ce sport." : "Pas encore de données.")}</td></tr>`;
   if (hint) {
-    const sportLabel = evoSport !== "all" ? ` · ${ACTIVITY_NAMES[Number(evoSport)] || "sport filtré"}` : "";
-    hint.textContent = filtered.length ? `${filtered.length} séance${filtered.length > 1 ? "s" : ""} analysée${filtered.length > 1 ? "s" : ""}${sportLabel}` : "";
+    const sportLabel = evoSport !== "all" ? ` · ${ACTIVITY_NAMES[Number(evoSport)] || t("sport filtré")}` : "";
+    hint.textContent = filtered.length ? `${t(filtered.length > 1 ? "{n} séances analysées" : "{n} séance analysée", { n: filtered.length })}${sportLabel}` : "";
   }
 }
 

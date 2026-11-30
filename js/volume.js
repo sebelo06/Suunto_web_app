@@ -12,6 +12,7 @@
 import { loadHistory } from "./history.js";
 import { icon } from "./icons.js";
 import { formatDuration } from "./format.js";
+import { t, getLocale } from "./i18n.js";
 
 const HISTORY_PAGE = 40;   // taille de page du fetch dédié
 const MAX_PAGES = 20;      // garde-fou : ≤ 800 séances
@@ -20,9 +21,9 @@ const TARGET_DAYS = 730;   // 365 j affichés + 365 j de période précédente
 // Fenêtres affichées. `compare` : on ne compare à la période précédente que si
 // l'historique la couvre réellement, sinon le delta serait faussement positif.
 const WINDOWS = [
-  { days: 7, label: "7 jours" },
-  { days: 28, label: "28 jours" },
-  { days: 365, label: "365 jours" },
+  { days: 7, label: t("7 jours") },
+  { days: 28, label: t("28 jours") },
+  { days: 365, label: t("365 jours") },
 ];
 
 function fetchHistory() {
@@ -73,36 +74,36 @@ function delta(cur, prev) {
 function deltaHtml(cur, prev, comparable) {
   if (!comparable) return `<span class="vol-delta vol-delta-none">—</span>`;
   const d = delta(cur, prev);
-  if (d == null) return `<span class="vol-delta vol-delta-none">nouveau</span>`;
+  if (d == null) return `<span class="vol-delta vol-delta-none">${t("nouveau")}</span>`;
   const rounded = Math.round(d);
   // Sous 1 %, on parle de stabilité plutôt que d'un « +0 % » trompeur.
-  if (rounded === 0) return `<span class="vol-delta vol-delta-flat">stable</span>`;
+  if (rounded === 0) return `<span class="vol-delta vol-delta-flat">${t("stable")}</span>`;
   const cls = rounded > 0 ? "vol-delta-up" : "vol-delta-down";
   return `<span class="vol-delta ${cls}">${rounded > 0 ? "▲ +" : "▼ −"}${Math.abs(rounded)} %</span>`;
 }
 
 function formatAscent(meters) {
   if (!meters) return "—";
-  return `${Math.round(meters).toLocaleString("fr-FR")} m`;
+  return `${Math.round(meters).toLocaleString(getLocale())} m`;
 }
 
 function formatKm(meters) {
   if (!meters) return "—";
   const km = meters / 1000;
-  return `${(km >= 100 ? Math.round(km) : Math.round(km * 10) / 10).toLocaleString("fr-FR")} km`;
+  return `${(km >= 100 ? Math.round(km) : Math.round(km * 10) / 10).toLocaleString(getLocale())} km`;
 }
 
 const METRICS = [
-  { key: "time", label: "Durée", format: (v) => (v ? formatDuration(v) : "—") },
-  { key: "distance", label: "Distance", format: formatKm },
-  { key: "ascent", label: "Dénivelé +", format: formatAscent },
+  { key: "time", label: t("Durée"), format: (v) => (v ? formatDuration(v) : "—") },
+  { key: "distance", label: t("Distance"), format: formatKm },
+  { key: "ascent", label: t("Dénivelé +"), format: formatAscent },
 ];
 
 export function renderVolumeCard(card, workouts) {
   const windows = buildVolume(workouts);
 
   if (!windows.some((w) => w.current.count > 0)) {
-    card.innerHTML = `<div class="empty" style="padding:8px 0 2px;"><span class="empty-icon">${icon("activity", 26)}</span>Aucune séance sur les 12 derniers mois.</div>`;
+    card.innerHTML = `<div class="empty" style="padding:8px 0 2px;"><span class="empty-icon">${icon("activity", 26)}</span>${t("Aucune séance sur les 12 derniers mois.")}</div>`;
     return;
   }
 
@@ -120,7 +121,7 @@ export function renderVolumeCard(card, workouts) {
       <div class="vol-col">
         <div class="vol-col-head">
           <span class="vol-window">${win.label}</span>
-          <span class="vol-count">${win.current.count} séance${win.current.count > 1 ? "s" : ""}</span>
+          <span class="vol-count">${t(win.current.count > 1 ? "{n} séances" : "{n} séance", { n: win.current.count })}</span>
         </div>
         ${rows}
       </div>`;
@@ -128,7 +129,7 @@ export function renderVolumeCard(card, workouts) {
     .join("");
 
   card.innerHTML = `<div class="vol-grid">${columns}</div>
-    <div class="vol-note">Delta comparé à la période précédente de même durée.</div>`;
+    <div class="vol-note">${t("Delta comparé à la période précédente de même durée.")}</div>`;
 }
 
 export async function loadVolume() {

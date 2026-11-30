@@ -6,10 +6,11 @@
 // ce qui élimine complètement le CORS : le web reste inchangé, on ne fait
 // qu'empaqueter.
 //
-// Le port est choisi dynamiquement (0 = « donne-moi un port libre ») pour ne
-// jamais entrer en collision avec un autre process. On patche à la volée le
+// Le port est FIXE (3000 par défaut, ou PORT) : la connexion OAuth Suunto
+// renvoie sur http://localhost:<port>/api/oauth/callback, qui doit être
+// exactement l'URI déclarée sur le portail Suunto. On patche à la volée le
 // <meta name="api-base"> de index.html pour qu'il pointe sur ce port, sans
-// toucher au fichier sur disque (le web continue de viser localhost:3000).
+// toucher au fichier sur disque.
 
 const fs = require("fs");
 const path = require("path");
@@ -46,12 +47,17 @@ function startServer() {
   app.use(express.static(ROOT));
 
   return new Promise((resolve, reject) => {
-    // Port 0 => l'OS attribue un port libre.
-    const server = app.listen(0, "127.0.0.1", () => {
+    const { PORT } = require("../src/config");
+    const server = app.listen(PORT, "127.0.0.1", () => {
       const { port } = server.address();
       resolve({ server, port });
     });
-    server.on("error", reject);
+    server.on("error", (err) => {
+      if (err.code === "EADDRINUSE") {
+        err.message = `Le port ${PORT} est déjà utilisé (serveur de dev lancé ?). Ferme-le puis relance l'app.`;
+      }
+      reject(err);
+    });
   });
 }
 

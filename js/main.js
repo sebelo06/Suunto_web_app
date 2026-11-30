@@ -1,5 +1,6 @@
 // js/main.js
 import { state } from "./state.js";
+import { initI18n, t } from "./i18n.js";
 import { initTheme } from "./theme.js";
 import { initAuth, showLogin, showDashboard } from "./auth.js";
 import { api } from "./api.js";
@@ -11,6 +12,7 @@ import { initCollapsibles } from "./collapse.js";
 import { closeWorkoutDetail } from "./workout-detail.js"; // câble aussi le tiroir de détail (Échap)
 import "./workouts.js"; // câble le bouton "charger plus de séances"
 
+initI18n(); // avant les autres modules : traduit le HTML statique qu'ils vont lire
 initTheme();
 initAuth();
 initEvolutionTab();
@@ -36,7 +38,7 @@ if (readSidebarCollapsed()) {
 sidebarToggle.addEventListener("click", () => {
   const collapsed = sidebar.classList.toggle("collapsed");
   sidebarToggle.setAttribute("aria-pressed", String(collapsed));
-  sidebarToggle.setAttribute("aria-label", collapsed ? "Développer le menu" : "Réduire le menu");
+  sidebarToggle.setAttribute("aria-label", t(collapsed ? "Développer le menu" : "Réduire le menu"));
   writeSidebarCollapsed(collapsed);
 });
 
@@ -68,6 +70,7 @@ tabButtons.forEach((btn) => {
       panel.style.display = name === tab ? "block" : "none";
       panel.classList.remove("enter");
     });
+    window.scrollTo({ top: 0, behavior: "instant" }); // sinon on garde le défilement de l'onglet précédent
     const activePanel = tabPanels[tab];
     void activePanel.offsetWidth; // force le reflow pour rejouer l'animation
     activePanel.classList.add("enter");

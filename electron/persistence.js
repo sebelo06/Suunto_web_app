@@ -1,10 +1,10 @@
 // electron/persistence.js
 //
-// Adaptateur de persistance de session pour le mode desktop. Stocke le
-// credential { email, sessionKey } dans le dossier userData de l'app,
-// chiffré au repos via `safeStorage` (adossé au Keychain macOS / DPAPI
-// Windows / libsecret Linux). On ne stocke jamais le mot de passe : le
-// sessionKey est un jeton bearer, révocable côté Suunto.
+// Adaptateur de persistance de session pour le mode desktop. Stocke les
+// jetons OAuth Suunto { accessToken, refreshToken, expiresAt, user } dans le
+// dossier userData de l'app, chiffrés au repos via `safeStorage` (adossé au
+// Keychain macOS / DPAPI Windows / libsecret Linux). Ces jetons sont
+// révocables par l'utilisateur côté Suunto.
 //
 // Branché sur le seam src/stores/sessionPersistence via `use()` au démarrage
 // (voir electron/server.js). Doit être utilisé après app.whenReady() pour que
@@ -15,12 +15,12 @@ const path = require("path");
 const { app, safeStorage } = require("electron");
 
 function filePath() {
-  return path.join(app.getPath("userData"), "suunto-session.bin");
+  return path.join(app.getPath("userData"), "suunto-oauth.bin");
 }
 
 module.exports = {
-  save({ email, sessionKey }) {
-    const json = JSON.stringify({ email, sessionKey });
+  save({ accessToken, refreshToken, expiresAt, user }) {
+    const json = JSON.stringify({ accessToken, refreshToken, expiresAt, user });
     const data = safeStorage.isEncryptionAvailable()
       ? safeStorage.encryptString(json)
       : Buffer.from(json, "utf8"); // fallback rare (keychain indisponible)

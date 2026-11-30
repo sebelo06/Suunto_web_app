@@ -1,5 +1,7 @@
 // js/auth.js
 import { api } from "./api.js";
+import { API_BASE } from "./config.js";
+import { t } from "./i18n.js";
 import { loadWorkouts } from "./workouts.js";
 import { loadVolume } from "./volume.js";
 import { loadAcwr } from "./acwr.js";
@@ -11,12 +13,8 @@ import { resetHistory } from "./history.js";
 
 const loginView = document.getElementById("login-view");
 const dashboardView = document.getElementById("dashboard-view");
-const loginForm = document.getElementById("login-form");
 const loginError = document.getElementById("login-error");
 const loginSubmit = document.getElementById("login-submit");
-const passwordInput = document.getElementById("password");
-const passwordToggle = document.getElementById("password-toggle");
-const passwordToggleIcon = document.getElementById("password-toggle-icon");
 const logoutBtn = document.getElementById("logout-btn");
 
 export function showDashboard() {
@@ -40,39 +38,43 @@ export function showLogin() {
   logoutBtn.style.display = "none";
 }
 
-export function initAuth() {
-  passwordToggle.addEventListener("click", () => {
-    const isVisible = passwordInput.type === "text";
-    passwordInput.type = isVisible ? "password" : "text";
-    passwordToggle.setAttribute("aria-pressed", String(!isVisible));
-    passwordToggle.setAttribute("aria-label", isVisible ? "Afficher le mot de passe" : "Masquer le mot de passe");
-    passwordToggleIcon.innerHTML = isVisible
-      ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>'
-      : '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.9 18.9 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a18.9 18.9 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>';
-  });
+// Codes renvoyés par /api/oauth/callback dans ?login_error=…
+const LOGIN_ERRORS = {
+  denied: "Connexion annulée : l'accès n'a pas été autorisé sur Suunto.",
+  state: "La connexion Suunto a expiré ou a été interrompue. Réessaie.",
+  oauth: "Connexion Suunto impossible pour le moment. Réessaie plus tard.",
+  config: "Connexion Suunto non configurée sur le serveur (identifiants d'API manquants).",
+};
 
-  loginForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
+function showLoginErrorFromUrl() {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get("login_error");
+  if (!code) return;
+  loginError.textContent = t(LOGIN_ERRORS[code] || LOGIN_ERRORS.oauth);
+  loginError.style.display = "block";
+  // Nettoie l'URL pour qu'un rechargement n'affiche plus l'erreur.
+  url.searchParams.delete("login_error");
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+}
+
+export function initAuth() {
+  showLoginErrorFromUrl();
+
+  // Connexion OAuth : la page entière part chez Suunto puis revient ici ;
+  // au retour, /api/session indique que la session est ouverte.
+  loginSubmit.addEventListener("click", () => {
     loginError.style.display = "none";
     loginSubmit.disabled = true;
-    loginSubmit.textContent = "Connexion…";
+    loginSubmit.textContent = t("Connexion…");
+    const back = window.location.origin + window.location.pathname;
+    window.location.assign(`${API_BASE}/api/oauth/start?return=${encodeURIComponent(back)}`);
+  });
 
-    try {
-      await api("/api/login", {
-        method: "POST",
-        body: JSON.stringify({
-          email: document.getElementById("email").value,
-          password: document.getElementById("password").value,
-        }),
-      });
-      showDashboard();
-    } catch (err) {
-      loginError.textContent = err.message;
-      loginError.style.display = "block";
-    } finally {
-      loginSubmit.disabled = false;
-      loginSubmit.textContent = "Se connecter";
-    }
+  // Retour arrière depuis la page Suunto : le navigateur peut restaurer la
+  // page depuis son cache avec le bouton encore désactivé.
+  window.addEventListener("pageshow", () => {
+    loginSubmit.disabled = false;
+    loginSubmit.textContent = t("Se connecter avec Suunto");
   });
 
   logoutBtn.addEventListener("click", async () => {

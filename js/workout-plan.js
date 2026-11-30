@@ -15,13 +15,14 @@
 //            | { type:"pace", fast, slow }              allure en s/km
 //            | { type:"none" }
 import { HR_ZONE_WEIGHTS, zoneBoundsPct, readHrZoneThresholds } from "./training-load.js";
+import { t, fmt as num } from "./i18n.js";
 
 export const STEP_KINDS = {
-  warmup: { label: "Échauffement", defaultZone: 1 },
-  work: { label: "Effort", defaultZone: 4 },
-  recovery: { label: "Récupération", defaultZone: 1 },
-  cooldown: { label: "Retour au calme", defaultZone: 1 },
-  steady: { label: "Endurance", defaultZone: 2 },
+  warmup: { label: t("Échauffement"), defaultZone: 1 },
+  work: { label: t("Effort"), defaultZone: 4 },
+  recovery: { label: t("Récupération"), defaultZone: 1 },
+  cooldown: { label: t("Retour au calme"), defaultZone: 1 },
+  steady: { label: t("Endurance"), defaultZone: 2 },
 };
 
 const Z1_FLOOR_PCT = 50;
@@ -45,16 +46,16 @@ export function repeat(times, steps) {
 export const TEMPLATES = [
   {
     id: "easy",
-    label: "Footing facile",
-    blurb: "45 min en endurance fondamentale",
-    build: () => ({ name: "Footing facile", steps: [step("steady", minutes(45), zone(2))] }),
+    label: t("Footing facile"),
+    blurb: t("45 min en endurance fondamentale"),
+    build: () => ({ name: t("Footing facile"), steps: [step("steady", minutes(45), zone(2))] }),
   },
   {
     id: "threshold",
-    label: "Seuil 3×10'",
-    blurb: "3 blocs de 10 min en zone 4",
+    label: t("Seuil 3×10'"),
+    blurb: t("3 blocs de 10 min en zone 4"),
     build: () => ({
-      name: "Seuil 3x10 min",
+      name: t("Seuil 3x10 min"),
       steps: [
         step("warmup", minutes(15), zone(2)),
         repeat(3, [step("work", minutes(10), zone(4)), step("recovery", minutes(3), zone(2))]),
@@ -64,10 +65,10 @@ export const TEMPLATES = [
   },
   {
     id: "short-intervals",
-    label: "Fractionné 10×400 m",
-    blurb: "10 courtes accélérations en zone 5",
+    label: t("Fractionné 10×400 m"),
+    blurb: t("10 courtes accélérations en zone 5"),
     build: () => ({
-      name: "Fractionne 10x400 m",
+      name: t("Fractionne 10x400 m"),
       steps: [
         step("warmup", minutes(15), zone(2)),
         repeat(10, [step("work", meters(400), zone(5)), step("recovery", minutes(1.5), zone(1))]),
@@ -77,10 +78,10 @@ export const TEMPLATES = [
   },
   {
     id: "hills",
-    label: "Côtes 8×1'",
-    blurb: "8 côtes courtes, descente en récupération",
+    label: t("Côtes 8×1'"),
+    blurb: t("8 côtes courtes, descente en récupération"),
     build: () => ({
-      name: "Cotes 8x1 min",
+      name: t("Cotes 8x1 min"),
       steps: [
         step("warmup", minutes(15), zone(2)),
         repeat(8, [step("work", minutes(1), zone(5)), step("recovery", minutes(1.5), zone(1))]),
@@ -90,18 +91,18 @@ export const TEMPLATES = [
   },
   {
     id: "long",
-    label: "Sortie longue",
-    blurb: "1 h 45 en endurance, dernier quart plus soutenu",
+    label: t("Sortie longue"),
+    blurb: t("1 h 45 en endurance, dernier quart plus soutenu"),
     build: () => ({
-      name: "Sortie longue 1h45",
+      name: t("Sortie longue 1h45"),
       steps: [step("steady", minutes(80), zone(2)), step("steady", minutes(25), zone(3))],
     }),
   },
 ];
 
 export function newPlanFrom(templateId) {
-  const t = TEMPLATES.find((x) => x.id === templateId) || TEMPLATES[0];
-  return t.build();
+  const tpl = TEMPLATES.find((x) => x.id === templateId) || TEMPLATES[0];
+  return tpl.build();
 }
 
 // --- Lecture du plan --------------------------------------------------------
@@ -223,21 +224,21 @@ export function projectAcwr(series, trimp, dayOffset, computeAcwr) {
 export function validatePlan(plan) {
   const errors = [];
   const checkStep = (st, where) => {
-    if (!STEP_KINDS[st.kind]) errors.push(`${where} : type d'étape inconnu`);
+    if (!STEP_KINDS[st.kind]) errors.push(t("{where} : type d'étape inconnu", { where }));
     const d = st.duration;
-    if (d?.type === "time" && !(d.seconds >= 5)) errors.push(`${where} : durée trop courte (5 s minimum)`);
-    else if (d?.type === "distance" && !(d.meters >= 50)) errors.push(`${where} : distance trop courte (50 m minimum)`);
-    else if (!d || !["time", "distance"].includes(d.type)) errors.push(`${where} : durée manquante`);
-    const t = st.target;
-    if (t?.type === "hr" && !(t.min > 0 && t.max >= t.min)) errors.push(`${where} : fourchette de FC invalide`);
-    if (t?.type === "pace" && !(t.fast > 0 && t.slow >= t.fast)) errors.push(`${where} : fourchette d'allure invalide`);
+    if (d?.type === "time" && !(d.seconds >= 5)) errors.push(t("{where} : durée trop courte (5 s minimum)", { where }));
+    else if (d?.type === "distance" && !(d.meters >= 50)) errors.push(t("{where} : distance trop courte (50 m minimum)", { where }));
+    else if (!d || !["time", "distance"].includes(d.type)) errors.push(t("{where} : durée manquante", { where }));
+    const tg = st.target;
+    if (tg?.type === "hr" && !(tg.min > 0 && tg.max >= tg.min)) errors.push(t("{where} : fourchette de FC invalide", { where }));
+    if (tg?.type === "pace" && !(tg.fast > 0 && tg.slow >= tg.fast)) errors.push(t("{where} : fourchette d'allure invalide", { where }));
   };
-  if (!plan?.steps?.length) errors.push("La séance n'a aucune étape.");
+  if (!plan?.steps?.length) errors.push(t("La séance n'a aucune étape."));
   (plan?.steps || []).forEach((item, i) => {
-    const where = `Étape ${i + 1}`;
+    const where = t("Étape {n}", { n: i + 1 });
     if (item.type === "repeat") {
-      if (!Number.isInteger(item.times) || item.times < 1 || item.times > 100) errors.push(`${where} : nombre de répétitions entre 1 et 100`);
-      if (!item.steps?.length) errors.push(`${where} : la répétition est vide`);
+      if (!Number.isInteger(item.times) || item.times < 1 || item.times > 100) errors.push(t("{where} : nombre de répétitions entre 1 et 100", { where }));
+      if (!item.steps?.length) errors.push(t("{where} : la répétition est vide", { where }));
       (item.steps || []).forEach((s, j) => checkStep(s, `${where}.${j + 1}`));
     } else {
       checkStep(item, where);
@@ -259,14 +260,14 @@ export function describeDuration(d) {
 // max est connue.
 export function planToText(plan, opts = {}) {
   const line = (st) => {
-    const t = st.target;
-    const r = resolveHrRange(t, opts);
-    let target = "sans cible";
-    if (t?.type === "hrZone") target = r ? `FC ${r.min}-${r.max} bpm (zone ${t.zone})` : `zone ${t.zone}`;
-    else if (t?.type === "hr") target = `FC ${r.min}-${r.max} bpm`;
-    else if (t?.type === "pace") {
+    const tg = st.target;
+    const r = resolveHrRange(tg, opts);
+    let target = t("sans cible");
+    if (tg?.type === "hrZone") target = r ? `${t("FC")} ${r.min}-${r.max} bpm (${t("zone")} ${tg.zone})` : `${t("zone")} ${tg.zone}`;
+    else if (tg?.type === "hr") target = `${t("FC")} ${r.min}-${r.max} bpm`;
+    else if (tg?.type === "pace") {
       const f = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
-      target = `allure ${f(t.fast)}-${f(t.slow)} /km`;
+      target = `${t("allure")} ${f(tg.fast)}-${f(tg.slow)} /km`;
     }
     return `${STEP_KINDS[st.kind]?.label ?? st.kind} - ${describeDuration(st.duration)} - ${target}`;
   };
@@ -274,14 +275,14 @@ export function planToText(plan, opts = {}) {
   let n = 1;
   for (const item of plan.steps || []) {
     if (item.type === "repeat") {
-      out.push(`${n}. Répéter ${item.times} fois :`);
+      out.push(`${n}. ${t("Répéter {times} fois :", { times: item.times })}`);
       item.steps.forEach((s, j) => out.push(`   ${String.fromCharCode(97 + j)}. ${line(s)}`));
     } else {
       out.push(`${n}. ${line(item)}`);
     }
     n += 1;
   }
-  return `${plan.name || "Séance"}\n${out.join("\n")}`;
+  return `${plan.name || t("Séance")}\n${out.join("\n")}`;
 }
 
 // --- Suggestion de la séance du jour ---------------------------------------
@@ -295,21 +296,21 @@ export function planToText(plan, opts = {}) {
 //   hoursSinceHard     heures depuis la dernière séance intense, ou null
 // Renvoie { templateId, reasons[], alternatives[], lowConfidence }.
 export function suggestSession({ readiness = null, acwr = null, hardSessionsLast7 = 0, hoursSinceHard = null } = {}) {
-  const fmt = (v) => v.toFixed(2).replace(".", ",");
+  const fmt = (v) => num(v, 2);
   const reasons = [];
   const easy = (why) => ({ templateId: "easy", reasons: [...reasons, why], alternatives: [], lowConfidence: false });
 
   if (readiness == null && acwr == null) {
-    return { templateId: "easy", reasons: ["Données de forme et de charge indisponibles : proposition prudente."], alternatives: [], lowConfidence: true };
+    return { templateId: "easy", reasons: [t("Données de forme et de charge indisponibles : proposition prudente.")], alternatives: [], lowConfidence: true };
   }
-  if (readiness != null) reasons.push(`Forme du jour ${readiness}/100`);
+  if (readiness != null) reasons.push(t("Forme du jour {score}/100", { score: readiness }));
   if (acwr != null) reasons.push(`ACWR ${fmt(acwr)}`);
 
-  if (acwr != null && acwr > 1.5) return easy("charge récente trop élevée : jour facile pour redescendre");
-  if (readiness != null && readiness < 45) return easy("forme basse : privilégie la récupération");
-  if (hoursSinceHard != null && hoursSinceHard < 36) return easy(`séance intense il y a ${Math.round(hoursSinceHard)} h : laisse le corps assimiler`);
-  if (acwr != null && acwr > 1.3) return easy("charge en zone de prudence : évite d'ajouter de l'intensité");
-  if (hardSessionsLast7 >= 3) return easy(`déjà ${hardSessionsLast7} séances intenses cette semaine`);
+  if (acwr != null && acwr > 1.5) return easy(t("charge récente trop élevée : jour facile pour redescendre"));
+  if (readiness != null && readiness < 45) return easy(t("forme basse : privilégie la récupération"));
+  if (hoursSinceHard != null && hoursSinceHard < 36) return easy(t("séance intense il y a {h} h : laisse le corps assimiler", { h: Math.round(hoursSinceHard) }));
+  if (acwr != null && acwr > 1.3) return easy(t("charge en zone de prudence : évite d'ajouter de l'intensité"));
+  if (hardSessionsLast7 >= 3) return easy(t("déjà {n} séances intenses cette semaine", { n: hardSessionsLast7 }));
 
   const underloaded = acwr != null && acwr < 0.8;
   if (readiness != null && readiness >= 66) {
@@ -317,10 +318,10 @@ export function suggestSession({ readiness = null, acwr = null, hardSessionsLast
     // selon ce qui a déjà été fait cette semaine.
     const order = ["threshold", "short-intervals", "hills"];
     const templateId = hardSessionsLast7 >= 2 ? "long" : order[hardSessionsLast7];
-    if (underloaded) reasons.push("charge basse : tu peux monter");
+    if (underloaded) reasons.push(t("charge basse : tu peux monter"));
     return {
       templateId,
-      reasons: [...reasons, hardSessionsLast7 === 0 ? "aucune séance intense récente" : `${hardSessionsLast7} séance(s) intense(s) cette semaine`],
+      reasons: [...reasons, hardSessionsLast7 === 0 ? t("aucune séance intense récente") : t("{n} séance(s) intense(s) cette semaine", { n: hardSessionsLast7 })],
       alternatives: ["threshold", "short-intervals", "hills", "long"].filter((id) => id !== templateId),
       lowConfidence: false,
     };
@@ -328,7 +329,7 @@ export function suggestSession({ readiness = null, acwr = null, hardSessionsLast
   // Forme moyenne (ou seule la charge est connue) : du volume facile plutôt que de l'intensité.
   return {
     templateId: underloaded ? "long" : "easy",
-    reasons: [...reasons, underloaded ? "charge basse : une sortie plus longue à allure facile" : "forme moyenne : endurance facile"],
+    reasons: [...reasons, t(underloaded ? "charge basse : une sortie plus longue à allure facile" : "forme moyenne : endurance facile")],
     alternatives: underloaded ? ["easy"] : ["long"],
     lowConfidence: readiness == null || acwr == null,
   };

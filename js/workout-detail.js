@@ -9,6 +9,7 @@ import { renderHrChart } from "./charts.js";
 import { buildSpeedSamples, computeDecoupling, renderDecouplingCard } from "./decoupling.js";
 import { computeSplits, renderSplitsCard } from "./splits.js";
 import { setDashGreeting, resetDashGreeting } from "./dash-greeting.js";
+import { t, getLocale } from "./i18n.js";
 import {
   DEFAULT_HR_ZONE_THRESHOLDS,
   readHrZoneThresholds,
@@ -34,7 +35,7 @@ export function closeWorkoutDetail() {
 // calcul (seuils, estimation, temps par zone, TRIMP) vit dans training-load.js
 // et est partagée avec le socle de charge — ici on ne garde que l'UI.
 const HR_ZONE_COLORS = ["#4fa3c9", "#49c6b5", "#e8c547", "#ff9c4a", "#e5484d"];
-const HR_ZONE_NAMES = ["Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5"];
+const HR_ZONE_NAMES = [1, 2, 3, 4, 5].map((n) => t("Zone {n}", { n }));
 
 // Seuils configurables par l'usager (état mutable de l'UI), initialisés depuis
 // le stockage partagé pour rester synchrones avec le reste de l'app.
@@ -50,8 +51,8 @@ function buildHrZonesHtml(w) {
   if (!zt) {
     return `
       <div class="hr-zones">
-        <div class="hr-zones-label">Répartition zones FC</div>
-        <div class="hr-zone-empty">Pas de données de fréquence cardiaque pour cette séance.</div>
+        <div class="hr-zones-label">${t("Répartition zones FC")}</div>
+        <div class="hr-zone-empty">${t("Pas de données de fréquence cardiaque pour cette séance.")}</div>
       </div>
     `;
   }
@@ -79,10 +80,10 @@ function buildHrZonesHtml(w) {
   return `
     <div class="hr-zones">
       <div class="hr-zones-header">
-        <div class="hr-zones-label">Répartition zones FC${estimated ? ' <span class="hr-zones-estimated">(estimation)</span>' : ""}</div>
-        <button type="button" id="hr-zone-settings-toggle" class="hr-zone-settings-btn" title="Configurer les seuils">${icon("settings", 15)}</button>
+        <div class="hr-zones-label">${t("Répartition zones FC")}${estimated ? ` <span class="hr-zones-estimated">${t("(estimation)")}</span>` : ""}</div>
+        <button type="button" id="hr-zone-settings-toggle" class="hr-zone-settings-btn" title="${t("Configurer les seuils")}">${icon("settings", 15)}</button>
       </div>
-      ${estimated ? '<div class="hr-zone-estimate-note">Zones par séance non fournies par Suunto pour cette activité — estimation à partir de la FC moyenne/max.</div>' : ""}
+      ${estimated ? `<div class="hr-zone-estimate-note">${t("Zones par séance non fournies par Suunto pour cette activité — estimation à partir de la FC moyenne/max.")}</div>` : ""}
       <div id="hr-zone-settings" class="hr-zone-settings" hidden>
         ${hrZoneThresholds
           .map(
@@ -94,7 +95,7 @@ function buildHrZonesHtml(w) {
           </label>`
           )
           .join("")}
-        <button type="button" id="hr-zone-settings-reset" class="hr-zone-settings-reset">Réinitialiser</button>
+        <button type="button" id="hr-zone-settings-reset" class="hr-zone-settings-reset">${t("Réinitialiser")}</button>
       </div>
       <div class="hr-zone-bar">${segments}</div>
       <div class="hr-zone-legend">${legend}</div>
@@ -137,11 +138,11 @@ function bindHrZonesEvents(container, w, rerender) {
 export async function renderWorkoutDetailInto(container, username, key, onClose) {
   if (state.currentMap) { state.currentMap.remove(); state.currentMap = null; state.currentTileLayer = null; }
   const mapId = `route-map-${container.id}`;
-  setDashGreeting("Chargement…", "");
+  setDashGreeting(t("Chargement…"), "");
 
   container.innerHTML = `
     <div class="detail-header">
-      <button class="close-detail-btn">${icon("chevronLeft", 15)}Retour aux séances</button>
+      <button class="close-detail-btn">${icon("chevronLeft", 15)}${t("Retour aux séances")}</button>
       <div class="workout-row-main">
         <div class="skeleton" style="width:38px;height:38px;border-radius:12px;"></div>
         <div class="skeleton" style="width:120px;height:16px;"></div>
@@ -173,42 +174,42 @@ export async function renderWorkoutDetailInto(container, username, key, onClose)
     // de charge (readiness) s'appuie, lui, sur une FCmax fiabilisée du corpus.
     const detailMaxHr = w.hrdata?.userMaxHR || w.hrdata?.hrmax || w.hrdata?.workoutMaxHR || null;
     const trimp = computeTrimp(w, { maxHr: detailMaxHr, thresholds: hrZoneThresholds });
-    const trimpMethodLabel = { samples: "d'après la FC seconde/seconde", zones: "d'après les zones de la montre", estimated: "estimé depuis la FC moyenne" }[trimp.method] || "";
+    const trimpMethodLabel = { samples: t("d'après la FC seconde/seconde"), zones: t("d'après les zones de la montre"), estimated: t("estimé depuis la FC moyenne") }[trimp.method] || "";
 
     const points = w.polyline ? decodePolyline(w.polyline) : [];
     setDashGreeting(
-      ACTIVITY_NAMES[w.activityId] || "Séance",
-      new Date(w.startTime).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      ACTIVITY_NAMES[w.activityId] || t("Séance"),
+      new Date(w.startTime).toLocaleDateString(getLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })
     );
 
     container.innerHTML = `
       <div class="detail-header">
-        <button class="close-detail-btn">${icon("chevronLeft", 15)}Retour aux séances</button>
+        <button class="close-detail-btn">${icon("chevronLeft", 15)}${t("Retour aux séances")}</button>
         <div class="workout-row-main">
           <div class="activity-icon">${icon(ACTIVITY_ICONS[w.activityId] || "mountain", 19)}</div>
           <div>
-            <div class="workout-activity">${ACTIVITY_NAMES[w.activityId] || "Séance"}</div>
-            <div class="workout-date">${new Date(w.startTime).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}</div>
+            <div class="workout-activity">${ACTIVITY_NAMES[w.activityId] || t("Séance")}</div>
+            <div class="workout-date">${new Date(w.startTime).toLocaleDateString(getLocale(), { day: "2-digit", month: "long", year: "numeric" })}</div>
           </div>
         </div>
       </div>
       ${points.length ? `<div class="route-map" id="${mapId}"></div>` : ""}
       <div class="detail-stats">
-        <div class="detail-stat"><div class="value">${formatDistance(w.totalDistance)}</div><div class="label">Distance</div></div>
-        <div class="detail-stat"><div class="value">${formatDuration(w.totalTime || 0)}</div><div class="label">Durée</div></div>
-        <div class="detail-stat"><div class="value">${formatPace(w.totalDistance, w.totalTime)}</div><div class="label">Allure moyenne</div></div>
-        <div class="detail-stat"><div class="value">${w.hrdata?.workoutAvgHR ?? "—"}</div><div class="label">FC moyenne</div></div>
-        <div class="detail-stat"><div class="value">${w.hrdata?.workoutMaxHR ?? "—"}</div><div class="label">FC max</div></div>
-        <div class="detail-stat"><div class="value">${w.totalAscent != null ? Math.round(w.totalAscent) + " m" : "—"}</div><div class="label">Dénivelé +</div></div>
-        <div class="detail-stat"><div class="value">${w.cadence?.avg != null ? Math.round(w.cadence.avg) : "—"}</div><div class="label">Cadence moy.</div></div>
-        <div class="detail-stat"><div class="value">${w.cadence?.max != null ? Math.round(w.cadence.max) : "—"}</div><div class="label">Cadence max</div></div>
-        <div class="detail-stat"${trimpMethodLabel ? ` title="TRIMP d'Edwards ${trimpMethodLabel}"` : ""}><div class="value">${trimp.value > 0 ? Math.round(trimp.value) : "—"}</div><div class="label">Charge (TRIMP)</div></div>
+        <div class="detail-stat"><div class="value">${formatDistance(w.totalDistance)}</div><div class="label">${t("Distance")}</div></div>
+        <div class="detail-stat"><div class="value">${formatDuration(w.totalTime || 0)}</div><div class="label">${t("Durée")}</div></div>
+        <div class="detail-stat"><div class="value">${formatPace(w.totalDistance, w.totalTime)}</div><div class="label">${t("Allure moyenne")}</div></div>
+        <div class="detail-stat"><div class="value">${w.hrdata?.workoutAvgHR ?? "—"}</div><div class="label">${t("FC moyenne")}</div></div>
+        <div class="detail-stat"><div class="value">${w.hrdata?.workoutMaxHR ?? "—"}</div><div class="label">${t("FC max")}</div></div>
+        <div class="detail-stat"><div class="value">${w.totalAscent != null ? Math.round(w.totalAscent) + " m" : "—"}</div><div class="label">${t("Dénivelé +")}</div></div>
+        <div class="detail-stat"><div class="value">${w.cadence?.avg != null ? Math.round(w.cadence.avg) : "—"}</div><div class="label">${t("Cadence moy.")}</div></div>
+        <div class="detail-stat"><div class="value">${w.cadence?.max != null ? Math.round(w.cadence.max) : "—"}</div><div class="label">${t("Cadence max")}</div></div>
+        <div class="detail-stat"${trimpMethodLabel ? ` title="${t("TRIMP d'Edwards")} ${trimpMethodLabel}"` : ""}><div class="value">${trimp.value > 0 ? Math.round(trimp.value) : "—"}</div><div class="label">${t("Charge (TRIMP)")}</div></div>
       </div>
       ${hrSamples.length >= 2 ? `
       <div class="hr-zones" id="hr-chart-section">
         <div class="hr-zones-header">
-          <div class="hr-zones-label">Fréquence cardiaque</div>
-          <div class="hr-chart-meta">moy ${w.hrdata?.workoutAvgHR ?? "—"} · max ${w.hrdata?.workoutMaxHR ?? "—"} bpm</div>
+          <div class="hr-zones-label">${t("Fréquence cardiaque")}</div>
+          <div class="hr-chart-meta">${t("moy")} ${w.hrdata?.workoutAvgHR ?? "—"} · ${t("max")} ${w.hrdata?.workoutMaxHR ?? "—"} bpm</div>
         </div>
         <div id="hr-chart"></div>
       </div>` : ""}
@@ -237,11 +238,11 @@ export async function renderWorkoutDetailInto(container, username, key, onClose)
 
     container.querySelector(".close-detail-btn").addEventListener("click", () => onClose?.());
   } catch (err) {
-    setDashGreeting("Erreur", "");
+    setDashGreeting(t("Erreur"), "");
     container.innerHTML = `
       <div class="detail-header">
-        <button class="close-detail-btn">${icon("chevronLeft", 15)}Retour aux séances</button>
-        <div class="workout-activity">Erreur</div>
+        <button class="close-detail-btn">${icon("chevronLeft", 15)}${t("Retour aux séances")}</button>
+        <div class="workout-activity">${t("Erreur")}</div>
       </div>
       <div class="empty" style="padding:30px 20px;"><span class="empty-icon">${icon("alertTriangle", 28)}</span>${escapeHtml(err.message)}</div>
     `;

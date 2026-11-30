@@ -15,20 +15,58 @@ import {
   stepSeconds, stepZone, describeDuration, planSeconds, planMeters, estimateTrimp, timeByZone, projectAcwr, resolveHrRange, validatePlan, planToText, suggestSession,
 } from "./workout-plan.js";
 import { planToGuide, validateGuide, buildGuideZip, makeIconBase64 } from "./guide-export.js";
+import { buildIcs, googleCalendarUrl, isValidSlot } from "./calendar-export.js";
 import { api } from "./api.js";
+import { t, fmt as num, getLocale } from "./i18n.js";
 
 const STORAGE_KEY = "suunto-planner-plan";
 const ZONE_COLORS = ["#4fa3c9", "#49c6b5", "#e8c547", "#ff9c4a", "#e5484d"];
-const DAY_OPTIONS = [["0", "Aujourd'hui"], ["1", "Demain"], ["2", "Après-demain"]];
+const SLOT_KEY = "suunto-planner-slot";
+const MAX_AHEAD_DAYS = 120;
+const DEFAULT_TIME = "07:00";
+const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"].map((d) => t(d));
 
 let root = null;
 let plan = null;
-let dayOffset = 1;
+let plannedDate = isoDate(1); // "AAAA-MM-JJ", jour de la séance
+let plannedTime = DEFAULT_TIME;
 let openPath = null; // étape dépliée dans l'éditeur (une seule à la fois)
 let dragPath = null; // élément en cours de glisser-déposer
 let exportBusy = false;
 let sendStatus = null; // { ok, text } du dernier envoi vers la montre
 let ctx = { maxHr: null, maxHrSource: "none", thresholds: readHrZoneThresholds(), series: [], paceSecPerKm: DEFAULT_PACE_SEC_PER_KM, paceFromRuns: false, hard: { count7: 0, hoursSince: null }, loaded: false };
+
+// --- Date de la séance ------------------------------------------------------
+
+function isoDate(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+// Écart en jours entre aujourd'hui et la date choisie (0 si passée) : sert à la projection d'ACWR.
+function dayOffsetOf(date) {
+  const [y, m, d] = date.split("-").map(Number);
+  const t = new Date();
+  const diff = Math.round((new Date(y, m - 1, d) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
+  return Math.max(0, Math.min(MAX_AHEAD_DAYS, diff));
+}
+function dateLabel(date) {
+  const off = dayOffsetOf(date);
+  if (date < isoDate(0)) return t("une date passée");
+  if (off === 0) return t("aujourd'hui");
+  if (off === 1) return t("demain");
+  const [y, m, d] = date.split("-").map(Number);
+  return `${WEEKDAYS[new Date(y, m - 1, d).getDay()]} ${d}/${String(m).padStart(2, "0")}`;
+}
+function readSlot() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SLOT_KEY) || "null");
+    if (s && isValidSlot(s.date, s.time) && s.date >= isoDate(0)) { plannedDate = s.date; plannedTime = s.time; }
+  } catch { /* ignore */ }
+}
+function storeSlot() {
+  try { localStorage.setItem(SLOT_KEY, JSON.stringify({ date: plannedDate, time: plannedTime })); } catch { /* ignore */ }
+}
 
 // --- Persistance locale -----------------------------------------------------
 
@@ -114,40 +152,40 @@ const siblingPath = (path, index) => (String(path).includes(".") ? `${parentOf(p
 
 // Résumé de la cible en une courte phrase, lisible sans déplier l'étape.
 function targetSummary(st) {
-  const t = st.target || { type: "none" };
-  const r = resolveHrRange(t, planOpts());
-  if (t.type === "hrZone") return `Z${t.zone}${r ? ` · ${r.min}–${r.max} bpm` : ""}`;
-  if (t.type === "hr" && r) return `${r.min}–${r.max} bpm`;
-  if (t.type === "pace") return `${fmtPaceInput(t.fast)}–${fmtPaceInput(t.slow)} /km`;
-  return "Sans cible";
+  const tg = st.target || { type: "none" };
+  const r = resolveHrRange(tg, planOpts());
+  if (tg.type === "hrZone") return `Z${tg.zone}${r ? ` · ${r.min}–${r.max} bpm` : ""}`;
+  if (tg.type === "hr" && r) return `${r.min}–${r.max} bpm`;
+  if (tg.type === "pace") return `${fmtPaceInput(tg.fast)}–${fmtPaceInput(tg.slow)} /km`;
+  return t("Sans cible");
 }
 
 // Cibles « précises » (FC en bpm, allure), rangées dans un volet replié : la
 // plupart des séances se règlent avec les seules pastilles de zone.
 function advancedTarget(st, path) {
-  const t = st.target || { type: "none" };
-  const type = t.type;
+  const tg = st.target || { type: "none" };
+  const type = tg.type;
   const opt = (v, label) => `<option value="${v}"${type === v ? " selected" : ""}>${label}</option>`;
   let extra = "";
   if (type === "hr") {
     extra = `
-      <input type="number" data-f="hrMin" data-path="${path}" value="${t.min}" min="40" max="230" aria-label="FC minimale">
-      <span class="pl-hint">à</span>
-      <input type="number" data-f="hrMax" data-path="${path}" value="${t.max}" min="40" max="230" aria-label="FC maximale">
+      <input type="number" data-f="hrMin" data-path="${path}" value="${tg.min}" min="40" max="230" aria-label="${t("FC minimale")}">
+      <span class="pl-hint">${t("à")}</span>
+      <input type="number" data-f="hrMax" data-path="${path}" value="${tg.max}" min="40" max="230" aria-label="${t("FC maximale")}">
       <span class="pl-hint">bpm</span>`;
   } else if (type === "pace") {
     extra = `
-      <input type="text" data-f="paceFast" data-path="${path}" value="${fmtPaceInput(t.fast)}" size="4" aria-label="Allure la plus rapide (min:s par km)">
-      <span class="pl-hint">à</span>
-      <input type="text" data-f="paceSlow" data-path="${path}" value="${fmtPaceInput(t.slow)}" size="4" aria-label="Allure la plus lente (min:s par km)">
+      <input type="text" data-f="paceFast" data-path="${path}" value="${fmtPaceInput(tg.fast)}" size="4" aria-label="${t("Allure la plus rapide (min:s par km)")}">
+      <span class="pl-hint">${t("à")}</span>
+      <input type="text" data-f="paceSlow" data-path="${path}" value="${fmtPaceInput(tg.slow)}" size="4" aria-label="${t("Allure la plus lente (min:s par km)")}">
       <span class="pl-hint">/km</span>`;
   }
   return `
     <details class="pl-adv"${type === "hr" || type === "pace" ? " open" : ""}>
-      <summary>Cible précise (FC, allure)</summary>
+      <summary>${t("Cible précise (FC, allure)")}</summary>
       <div class="pl-inline">
-        <select data-f="target" data-path="${path}" aria-label="Type de cible">
-          ${opt("hrZone", "Zone FC")}${opt("hr", "FC (bpm)")}${opt("pace", "Allure")}${opt("none", "Sans cible")}
+        <select data-f="target" data-path="${path}" aria-label="${t("Type de cible")}">
+          ${opt("hrZone", t("Zone FC"))}${opt("hr", t("FC (bpm)"))}${opt("pace", t("Allure"))}${opt("none", t("Sans cible"))}
         </select>${extra}
       </div>
     </details>`;
@@ -157,47 +195,47 @@ function stepForm(st, path, { first, last }) {
   const d = st.duration;
   const isTime = d.type === "time";
   const value = isTime ? +(d.seconds / 60).toFixed(2) : d.meters;
-  const t = st.target || { type: "none" };
-  const r = t.type === "hrZone" ? resolveHrRange(t, planOpts()) : null;
+  const tg = st.target || { type: "none" };
+  const r = tg.type === "hrZone" ? resolveHrRange(tg, planOpts()) : null;
   const seg = (unit, label) => `<button type="button" data-act="unit" data-unit="${unit}" data-path="${path}" aria-pressed="${(unit === "time") === isTime}">${label}</button>`;
   return `
     <div class="pl-step-form">
-      <label class="pl-field"><span>Type</span>
+      <label class="pl-field"><span>${t("Type")}</span>
         <select data-f="kind" data-path="${path}">
           ${Object.entries(STEP_KINDS).map(([k, v]) => `<option value="${k}"${st.kind === k ? " selected" : ""}>${v.label}</option>`).join("")}
         </select>
       </label>
-      <div class="pl-field"><span>${isTime ? "Durée" : "Distance"}</span>
+      <div class="pl-field"><span>${t(isTime ? "Durée" : "Distance")}</span>
         <div class="pl-inline">
-          <input type="number" data-f="dur" data-path="${path}" value="${value}" min="0" step="${isTime ? 0.5 : 50}" aria-label="${isTime ? "Durée en minutes" : "Distance en mètres"}">
-          <div class="pl-seg" role="group" aria-label="Unité">${seg("time", "min")}${seg("distance", "m")}</div>
+          <input type="number" data-f="dur" data-path="${path}" value="${value}" min="0" step="${isTime ? 0.5 : 50}" aria-label="${t(isTime ? "Durée en minutes" : "Distance en mètres")}">
+          <div class="pl-seg" role="group" aria-label="${t("Unité")}">${seg("time", t("min"))}${seg("distance", "m")}</div>
         </div>
       </div>
-      <div class="pl-field pl-field-wide"><span>Intensité</span>
+      <div class="pl-field pl-field-wide"><span>${t("Intensité")}</span>
         <div class="pl-inline">
-          <div class="pl-zones" role="group" aria-label="Zone de FC visée">
-            ${[1, 2, 3, 4, 5].map((z) => `<button type="button" class="pl-zbtn" data-act="zone" data-z="${z}" data-path="${path}" aria-pressed="${t.type === "hrZone" && t.zone === z}" style="--zc:${ZONE_COLORS[z - 1]}">Z${z}</button>`).join("")}
+          <div class="pl-zones" role="group" aria-label="${t("Zone de FC visée")}">
+            ${[1, 2, 3, 4, 5].map((z) => `<button type="button" class="pl-zbtn" data-act="zone" data-z="${z}" data-path="${path}" aria-pressed="${tg.type === "hrZone" && tg.zone === z}" style="--zc:${ZONE_COLORS[z - 1]}">Z${z}</button>`).join("")}
           </div>
-          ${t.type === "hrZone" ? `<span class="pl-hint">${r ? `${r.min}–${r.max} bpm` : "FC max inconnue"}</span>` : ""}
+          ${tg.type === "hrZone" ? `<span class="pl-hint">${r ? `${r.min}–${r.max} bpm` : t("FC max inconnue")}</span>` : ""}
         </div>
       </div>
       ${advancedTarget(st, path)}
       <div class="pl-form-actions">
-        <button type="button" data-act="up" data-path="${path}" aria-label="Monter"${first ? " disabled" : ""}>↑ Monter</button>
-        <button type="button" data-act="down" data-path="${path}" aria-label="Descendre"${last ? " disabled" : ""}>↓ Descendre</button>
+        <button type="button" data-act="up" data-path="${path}" aria-label="${t("Monter")}"${first ? " disabled" : ""}>↑ ${t("Monter")}</button>
+        <button type="button" data-act="down" data-path="${path}" aria-label="${t("Descendre")}"${last ? " disabled" : ""}>↓ ${t("Descendre")}</button>
       </div>
     </div>`;
 }
 
-function rowActions(path, label) {
+function rowActions(path) {
   return `
     <span class="pl-actions">
-      <button type="button" data-act="dup" data-path="${path}" aria-label="Dupliquer ${label}" title="Dupliquer">${icon("copy", 14)}</button>
-      <button type="button" data-act="del" data-path="${path}" aria-label="Supprimer ${label}" title="Supprimer">${icon("close", 14)}</button>
+      <button type="button" data-act="dup" data-path="${path}" aria-label="${t("Dupliquer l'étape")}" title="${t("Dupliquer")}">${icon("copy", 14)}</button>
+      <button type="button" data-act="del" data-path="${path}" aria-label="${t("Supprimer l'étape")}" title="${t("Supprimer")}">${icon("close", 14)}</button>
     </span>`;
 }
 
-const gripHtml = (path) => `<span class="pl-grip" draggable="true" data-drag="${path}" title="Glisser pour réordonner" aria-hidden="true">${icon("grip", 14)}</span>`;
+const gripHtml = (path) => `<span class="pl-grip" draggable="true" data-drag="${path}" title="${t("Glisser pour réordonner")}" aria-hidden="true">${icon("grip", 14)}</span>`;
 
 function stepRow(st, path, pos) {
   const open = openPath === path;
@@ -212,7 +250,7 @@ function stepRow(st, path, pos) {
           <span class="pl-step-dur">${describeDuration(st.duration)}</span>
           <span class="pl-step-target">${escapeHtml(targetSummary(st))}</span>
         </button>
-        ${rowActions(path, "l'étape")}
+        ${rowActions(path)}
       </div>
       ${open ? stepForm(st, path, pos) : ""}
     </div>`;
@@ -229,23 +267,23 @@ function editorHtml() {
         <div class="pl-repeat" data-path="${i}">
           <div class="pl-repeat-head">
             ${gripHtml(i)}
-            <span class="pl-repeat-label">Répéter</span>
+            <span class="pl-repeat-label">${t("Répéter")}</span>
             <span class="pl-stepper">
-              <button type="button" data-act="rep-dec" data-path="${i}" aria-label="Une répétition de moins"${item.times <= 1 ? " disabled" : ""}>−</button>
+              <button type="button" data-act="rep-dec" data-path="${i}" aria-label="${t("Une répétition de moins")}"${item.times <= 1 ? " disabled" : ""}>−</button>
               <output aria-live="polite">${item.times}</output>
-              <button type="button" data-act="rep-inc" data-path="${i}" aria-label="Une répétition de plus"${item.times >= 100 ? " disabled" : ""}>+</button>
+              <button type="button" data-act="rep-inc" data-path="${i}" aria-label="${t("Une répétition de plus")}"${item.times >= 100 ? " disabled" : ""}>+</button>
             </span>
-            <span class="pl-hint">fois</span>
+            <span class="pl-hint">${t("fois")}</span>
             <span class="pl-actions">
-              <button type="button" data-act="up" data-path="${i}" aria-label="Monter la répétition"${pos.first ? " disabled" : ""}>↑</button>
-              <button type="button" data-act="down" data-path="${i}" aria-label="Descendre la répétition"${pos.last ? " disabled" : ""}>↓</button>
-              <button type="button" data-act="dup" data-path="${i}" aria-label="Dupliquer la répétition" title="Dupliquer">${icon("copy", 14)}</button>
-              <button type="button" data-act="del" data-path="${i}" aria-label="Supprimer la répétition" title="Supprimer">${icon("close", 14)}</button>
+              <button type="button" data-act="up" data-path="${i}" aria-label="${t("Monter la répétition")}"${pos.first ? " disabled" : ""}>↑</button>
+              <button type="button" data-act="down" data-path="${i}" aria-label="${t("Descendre la répétition")}"${pos.last ? " disabled" : ""}>↓</button>
+              <button type="button" data-act="dup" data-path="${i}" aria-label="${t("Dupliquer la répétition")}" title="${t("Dupliquer")}">${icon("copy", 14)}</button>
+              <button type="button" data-act="del" data-path="${i}" aria-label="${t("Supprimer la répétition")}" title="${t("Supprimer")}">${icon("close", 14)}</button>
             </span>
           </div>
           <div class="pl-repeat-body">
             ${item.steps.map((s, j) => stepRow(s, `${i}.${j}`, { first: j === 0, last: j === m - 1 })).join("")}
-            <button type="button" class="pl-add" data-act="add-inner" data-path="${i}">${icon("plus", 13)}Ajouter une étape au bloc</button>
+            <button type="button" class="pl-add" data-act="add-inner" data-path="${i}">${icon("plus", 13)}${t("Ajouter une étape au bloc")}</button>
           </div>
         </div>`;
     })
@@ -260,34 +298,35 @@ function previewHtml() {
       const sec = stepSeconds(st, ctx.paceSecPerKm);
       const z = stepZone(st, planOpts());
       const r = resolveHrRange(st.target, planOpts());
-      const tip = `${stepLabel(st.kind)} · ${formatDuration(sec)} · zone ${z}${r ? ` (${r.min}–${r.max} bpm)` : ""}`;
+      const tip = `${stepLabel(st.kind)} · ${formatDuration(sec)} · ${t("zone")} ${z}${r ? ` (${r.min}–${r.max} bpm)` : ""}`;
       return `<i style="flex:${(sec / total) * 1000};height:${18 + z * 16}%;background:${ZONE_COLORS[z - 1]}" title="${escapeHtml(tip)}"></i>`;
     })
     .join("");
-  return `<div class="pl-bars" role="img" aria-label="Profil d'intensité de la séance">${bars}</div>`;
+  return `<div class="pl-bars" role="img" aria-label="${t("Profil d'intensité de la séance")}">${bars}</div>`;
 }
 
 function projectionHtml(trimp) {
-  if (!ctx.series.length) return `<div class="pl-proj-empty">Historique de charge indisponible : pas de projection.</div>`;
-  const { today, baseline: before, after } = projectAcwr(ctx.series, trimp, dayOffset, computeAcwr);
-  if (before == null || after == null) return `<div class="pl-proj-empty">Pas assez d'historique pour projeter l'ACWR.</div>`;
-  const dayLabel = DAY_OPTIONS.find(([v]) => Number(v) === dayOffset)?.[1].toLowerCase() ?? "ce jour-là";
+  if (!ctx.series.length) return `<div class="pl-proj-empty">${t("Historique de charge indisponible : pas de projection.")}</div>`;
+  const { today, baseline: before, after } = projectAcwr(ctx.series, trimp, dayOffsetOf(plannedDate), computeAcwr);
+  if (before == null || after == null) return `<div class="pl-proj-empty">${t("Pas assez d'historique pour projeter l'ACWR.")}</div>`;
+  const dayLabel = dateLabel(plannedDate);
+  const dayOffset = dayOffsetOf(plannedDate);
   const s0 = acwrStatus(before);
   const s1 = acwrStatus(after);
   const color = { low: "var(--muted)", optimal: "var(--route)", watch: "var(--accent-gold)", high: "var(--signal)", none: "var(--muted)" };
-  const fmt = (v) => v.toFixed(2).replace(".", ",");
+  const fmt = (v) => num(v, 2);
   return `
     <div class="pl-proj">
       <div class="pl-proj-row">
-        <span>Sans séance</span><b style="color:${color[s0.key]}">${fmt(before)}</b><small>${s0.label}</small>
+        <span>${t("Sans séance")}</span><b style="color:${color[s0.key]}">${fmt(before)}</b><small>${s0.label}</small>
       </div>
       <div class="pl-proj-arrow">→</div>
       <div class="pl-proj-row">
-        <span>Avec cette séance</span><b style="color:${color[s1.key]}">${fmt(after)}</b><small>${s1.label}</small>
+        <span>${t("Avec cette séance")}</span><b style="color:${color[s1.key]}">${fmt(after)}</b><small>${s1.label}</small>
       </div>
     </div>
-    <p class="pl-hint pl-context">ACWR ${dayLabel}, avec et sans la séance${dayOffset > 0 && today != null ? ` · aujourd'hui : ${fmt(today)}` : ""}.</p>
-    ${s1.key === "high" ? `<p class="pl-warn">${icon("alertTriangle", 13)} Cette séance te placerait en zone de risque élevé : envisage de la raccourcir ou de la décaler.</p>` : ""}`;
+    <p class="pl-hint pl-context">${t("ACWR {day}, avec et sans la séance", { day: dayLabel })}${dayOffset > 0 && today != null ? ` · ${t("aujourd'hui")} : ${fmt(today)}` : ""}.</p>
+    ${s1.key === "high" ? `<p class="pl-warn">${icon("alertTriangle", 13)} ${t("Cette séance te placerait en zone de risque élevé : envisage de la raccourcir ou de la décaler.")}</p>` : ""}`;
 }
 
 function suggestionHtml() {
@@ -303,14 +342,14 @@ function suggestionHtml() {
     .join("");
   return `
     <div class="pl-suggest">
-      <div class="pl-section-label" style="margin:0">Suggestion du jour${s.lowConfidence ? ' <span class="pl-hint">(peu de données)</span>' : ""}</div>
+      <div class="pl-section-label" style="margin:0">${t("Suggestion du jour")}${s.lowConfidence ? ` <span class="pl-hint">${t("(peu de données)")}</span>` : ""}</div>
       <div class="pl-suggest-main"><b>${escapeHtml(tpl.label)}</b><span class="pl-hint">${escapeHtml(tpl.blurb)}</span></div>
       <ul class="pl-reasons">${s.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>
       <div class="pl-suggest-actions">
-        <button type="button" class="pl-use" data-act="template" data-id="${tpl.id}">Utiliser cette séance</button>
-        ${alts ? `<span class="pl-hint">ou</span>${alts}` : ""}
+        <button type="button" class="pl-use" data-act="template" data-id="${tpl.id}">${t("Utiliser cette séance")}</button>
+        ${alts ? `<span class="pl-hint">${t("ou")}</span>${alts}` : ""}
       </div>
-      <p class="pl-hint pl-context">Règles simples (forme du jour, ACWR, séances intenses des 7 derniers jours) : une aide, pas une prescription.</p>
+      <p class="pl-hint pl-context">${t("Règles simples (forme du jour, ACWR, séances intenses des 7 derniers jours) : une aide, pas une prescription.")}</p>
     </div>`;
 }
 
@@ -321,28 +360,34 @@ function exportHtml(errors, warnings) {
     ${warnings.length ? `<ul class="pl-issues">${warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul>` : ""}
     <div class="pl-export-btns">
       <button type="button" class="primary-outline" data-act="zip"${hasErrors || exportBusy ? " disabled" : ""}>
-        ${icon("check", 14)}${exportBusy ? "Préparation…" : "Télécharger le Guide (.zip)"}
+        ${icon("check", 14)}${t(exportBusy ? "Préparation…" : "Télécharger le Guide (.zip)")}
       </button>
       <button type="button" data-act="send"${hasErrors || exportBusy ? " disabled" : ""}>
-        ${exportBusy ? "Envoi…" : plan.guideId ? "Mettre à jour sur la montre" : "Envoyer vers la montre"}
+        ${t(exportBusy ? "Envoi…" : plan.guideId ? "Mettre à jour sur la montre" : "Envoyer vers la montre")}
       </button>
-      <button type="button" data-act="json"${hasErrors ? " disabled" : ""}>guide.json seul</button>
+      <button type="button" data-act="json"${hasErrors ? " disabled" : ""}>${t("guide.json seul")}</button>
     </div>
     ${sendStatus ? `<p class="pl-hint" role="status" style="color:${sendStatus.ok ? "var(--signal)" : "var(--danger)"}">${escapeHtml(sendStatus.text)}</p>` : ""}
+    <div class="pl-section-label">${t("Ajouter à mon agenda")}</div>
+    <div class="pl-export-btns">
+      <button type="button" data-act="ics"${hasErrors ? " disabled" : ""}>${icon("calendar", 14)}${t("Apple / Outlook (.ics)")}</button>
+      <button type="button" data-act="gcal"${hasErrors ? " disabled" : ""}>${icon("calendar", 14)}${t("Google Agenda")}</button>
+    </div>
+    <p class="pl-hint">${t("{when} à {time}. Le fichier .ics s'ouvre dans Calendrier (Apple) ou s'importe dans Google Agenda ; il crée un événement avec le détail des étapes et un rappel 1 h avant.", { when: escapeHtml(dateLabel(plannedDate)), time: plannedTime })}</p>
     <details class="pl-install">
-      <summary>Récapitulatif à recopier dans l'app Suunto</summary>
-      <p class="pl-hint">Sans câble ni éditeur : dans l'app Suunto, section Watch, le constructeur de séances crée des Guides qui se synchronisent sur la montre. Recopie les étapes ci-dessous.</p>
+      <summary>${t("Récapitulatif à recopier dans l'app Suunto")}</summary>
+      <p class="pl-hint">${t("Sans câble ni éditeur : dans l'app Suunto, section Watch, le constructeur de séances crée des Guides qui se synchronisent sur la montre. Recopie les étapes ci-dessous.")}</p>
       <pre class="pl-recap" id="pl-recap">${escapeHtml(planToText(plan, planOpts()))}</pre>
-      <button type="button" data-act="copy">Copier le récapitulatif</button>
+      <button type="button" data-act="copy">${t("Copier le récapitulatif")}</button>
     </details>
     <details class="pl-install">
-      <summary>Installer le paquet via SuuntoPlus Editor</summary>
+      <summary>${t("Installer le paquet via SuuntoPlus Editor")}</summary>
       <ol>
-        <li>Brancher la montre en <b>USB</b> (le Bluetooth oblige à la désappairer de l'app mobile).</li>
-        <li>Dans VS Code avec SuuntoPlus Editor, ouvrir le dossier du Guide (dézipper le paquet) et lancer « SuuntoPlus: Deploy to Watch ».</li>
-        <li>Sur la montre : choisir le sport, ouvrir le menu, sélectionner le Guide.</li>
+        <li>${t("Brancher la montre en <b>USB</b> (le Bluetooth oblige à la désappairer de l'app mobile).")}</li>
+        <li>${t("Dans VS Code avec SuuntoPlus Editor, ouvrir le dossier du Guide (dézipper le paquet) et lancer « SuuntoPlus: Deploy to Watch ».")}</li>
+        <li>${t("Sur la montre : choisir le sport, ouvrir le menu, sélectionner le Guide.")}</li>
       </ol>
-      <p class="pl-hint">Chargement testé sur le simulateur ; l'enchaînement en fin de répétition reste à confirmer sur la vraie montre.</p>
+      <p class="pl-hint">${t("Chargement testé sur le simulateur ; l'enchaînement en fin de répétition reste à confirmer sur la vraie montre.")}</p>
     </details>`;
 }
 
@@ -359,46 +404,56 @@ function render() {
   const hard = zt[3] + zt[4];
 
   const hrInfo = ctx.maxHr
-    ? `FC max ${ctx.maxHr} bpm (${ctx.maxHrSource === "user" ? "réglée" : "observée"})`
-    : "FC max inconnue : les zones ne sont pas converties en bpm";
-  const paceInfo = ctx.paceFromRuns ? `${formatPaceValue(ctx.paceSecPerKm)} (médiane de tes courses, 90 j)` : `${formatPaceValue(ctx.paceSecPerKm)} (valeur par défaut)`;
+    ? t("FC max {hr} bpm ({source})", { hr: ctx.maxHr, source: t(ctx.maxHrSource === "user" ? "réglée" : "observée") })
+    : t("FC max inconnue : les zones ne sont pas converties en bpm");
+  const paceInfo = t(ctx.paceFromRuns ? "{pace} (médiane de tes courses, 90 j)" : "{pace} (valeur par défaut)", { pace: formatPaceValue(ctx.paceSecPerKm) });
 
   root.innerHTML = `
     <div class="card pl-card">
       ${suggestionHtml()}
-      <div class="pl-section-label">Ou partir d'un modèle</div>
-      <div class="pl-templates" role="group" aria-label="Modèles de séance">
+      <div class="pl-section-label">${t("Ou partir d'un modèle")}</div>
+      <div class="pl-templates" role="group" aria-label="${t("Modèles de séance")}">
         ${TEMPLATES.map((t) => `<button type="button" class="pl-chip" data-act="template" data-id="${t.id}" title="${escapeHtml(t.blurb)}">${escapeHtml(t.label)}</button>`).join("")}
       </div>
       <div class="pl-name-row">
-        <label for="pl-name">Nom de la séance</label>
+        <label for="pl-name">${t("Nom de la séance")}</label>
         <input type="text" id="pl-name" data-f="name" value="${escapeHtml(plan.name)}" maxlength="60">
       </div>
 
       <div class="pl-editor">${editorHtml()}</div>
       <div class="pl-add-row">
-        <button type="button" class="pl-add" data-act="add-step">${icon("plus", 13)}Ajouter une étape</button>
-        <button type="button" class="pl-add" data-act="add-repeat">${icon("plus", 13)}Ajouter une répétition</button>
+        <button type="button" class="pl-add" data-act="add-step">${icon("plus", 13)}${t("Ajouter une étape")}</button>
+        <button type="button" class="pl-add" data-act="add-repeat">${icon("plus", 13)}${t("Ajouter une répétition")}</button>
       </div>
 
-      <div class="pl-section-label">Aperçu</div>
+      <div class="pl-section-label">${t("Aperçu")}</div>
       ${previewHtml()}
       <div class="pl-legend">${ZONE_COLORS.map((c, i) => `<span><i style="background:${c}"></i>Z${i + 1}</span>`).join("")}</div>
 
       <div class="pl-tiles">
-        <div class="detail-stat"><div class="value">${formatDuration(secs)}</div><div class="label">Durée</div></div>
-        <div class="detail-stat"><div class="value">${(planMeters(plan, ctx.paceSecPerKm) / 1000).toFixed(1)} km</div><div class="label">Distance estimée</div></div>
-        <div class="detail-stat" title="TRIMP d'Edwards prévisionnel : Σ minutes × poids de la zone visée"><div class="value">${Math.round(trimp)}</div><div class="label">Charge (TRIMP)</div></div>
-        <div class="detail-stat"><div class="value">${formatDuration(hard)}</div><div class="label">En zones 4-5</div></div>
+        <div class="detail-stat"><div class="value">${formatDuration(secs)}</div><div class="label">${t("Durée")}</div></div>
+        <div class="detail-stat"><div class="value">${(planMeters(plan, ctx.paceSecPerKm) / 1000).toFixed(1)} km</div><div class="label">${t("Distance estimée")}</div></div>
+        <div class="detail-stat" title="${t("TRIMP d'Edwards prévisionnel : Σ minutes × poids de la zone visée")}"><div class="value">${Math.round(trimp)}</div><div class="label">${t("Charge (TRIMP)")}</div></div>
+        <div class="detail-stat"><div class="value">${formatDuration(hard)}</div><div class="label">${t("En zones 4-5")}</div></div>
       </div>
-      <p class="pl-hint pl-context">${escapeHtml(hrInfo)} · allure de référence ${escapeHtml(paceInfo)}</p>
+      <p class="pl-hint pl-context">${escapeHtml(hrInfo)} · ${t("allure de référence")} ${escapeHtml(paceInfo)}</p>
 
-      <div class="pl-section-label">Effet sur la charge
-        <select id="pl-day" aria-label="Jour de la séance">${DAY_OPTIONS.map(([v, l]) => `<option value="${v}"${String(dayOffset) === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <div class="pl-section-label">${t("Date de la séance")}</div>
+      <div class="pl-when">
+        <input type="date" id="pl-date" aria-label="${t("Jour de la séance")}" value="${plannedDate}" min="${isoDate(0)}" max="${isoDate(MAX_AHEAD_DAYS)}">
+        <input type="time" id="pl-time" aria-label="${t("Heure de départ")}" value="${plannedTime}">
+        <span class="pl-hint">${escapeHtml(dateLabel(plannedDate))}</span>
+        <span class="pl-quick">
+          <button type="button" data-act="day" data-d="0">${t("Aujourd'hui")}</button>
+          <button type="button" data-act="day" data-d="1">${t("Demain")}</button>
+          <button type="button" data-act="day" data-d="7">${t("Dans 7 j")}</button>
+        </span>
       </div>
+
+      <div class="pl-section-label">${t("Effet sur la charge")}</div>
       ${projectionHtml(trimp)}
 
-      <div class="pl-section-label">Envoyer sur la montre</div>
+      <div class="pl-section-label">${t("Envoyer sur la montre")}</div>
       ${exportHtml(check.errors, check.warnings)}
     </div>`;
 }
@@ -426,7 +481,14 @@ function changeUnit(st, unit) {
 
 function onChange(e) {
   const el = e.target;
-  if (el.id === "pl-day") { dayOffset = Number(el.value); render(); return; }
+  if (el.id === "pl-date") {
+    if (isValidSlot(el.value, plannedTime)) { plannedDate = el.value; storeSlot(); render(); }
+    return;
+  }
+  if (el.id === "pl-time") {
+    if (isValidSlot(plannedDate, el.value)) { plannedTime = el.value; storeSlot(); }
+    return;
+  }
   const f = el.dataset.f;
   if (!f) return;
   if (f === "name") { plan.name = el.value; storePlan(); return; } // pas de rerender : on garde le focus
@@ -505,7 +567,7 @@ async function sendToWatch() {
     const res = await api("/api/guides", { method: "POST", body: JSON.stringify({ guide, icon, guideId: plan.guideId }) });
     plan.guideId = res.id;
     storePlan();
-    sendStatus = { ok: true, text: `${res.updated ? "Guide mis à jour" : "Guide envoyé"} : « ${res.name} ». Synchronise l'app Suunto pour le récupérer sur la montre.` };
+    sendStatus = { ok: true, text: t(res.updated ? "Guide mis à jour : « {name} ». Synchronise l'app Suunto pour le récupérer sur la montre." : "Guide envoyé : « {name} ». Synchronise l'app Suunto pour le récupérer sur la montre.", { name: res.name }) };
   } catch (err) {
     sendStatus = { ok: false, text: err.message };
   } finally {
@@ -527,6 +589,22 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function calendarEvent() {
+  return {
+    title: `${plan.name || t("Séance")} (Suunto)`,
+    description: planToText(plan, planOpts()),
+    date: plannedDate,
+    time: plannedTime,
+    durationSec: planSeconds(plan, ctx.paceSecPerKm),
+  };
+}
+function downloadIcs() {
+  saveBlob(new Blob([buildIcs(calendarEvent())], { type: "text/calendar;charset=utf-8" }), `seance-${slug(plan.name)}-${plannedDate}.ics`);
+}
+function openGoogleCalendar() {
+  window.open(googleCalendarUrl(calendarEvent()), "_blank", "noopener");
+}
+
 async function copyRecap(btn) {
   const text = planToText(plan, planOpts());
   try {
@@ -541,7 +619,7 @@ async function copyRecap(btn) {
     sel.addRange(range);
   }
   const label = btn.textContent;
-  btn.textContent = "Copié";
+  btn.textContent = t("Copié");
   setTimeout(() => { btn.textContent = label; }, 1500);
 }
 
@@ -579,6 +657,9 @@ function onClick(e) {
   } else if (act === "zip") { downloadZip(); return; }
   else if (act === "send") { sendToWatch(); return; }
   else if (act === "copy") { copyRecap(btn); return; }
+  else if (act === "day") { plannedDate = isoDate(Number(btn.dataset.d)); storeSlot(); render(); return; }
+  else if (act === "ics") { downloadIcs(); return; }
+  else if (act === "gcal") { openGoogleCalendar(); return; }
   else if (act === "json") {
     saveBlob(new Blob([JSON.stringify(planToGuide(plan, planOpts()), null, 2)], { type: "application/json" }), `guide-${slug(plan.name)}.json`);
     return;
@@ -624,6 +705,7 @@ export function initPlanner() {
   root = document.getElementById("planner-root");
   if (!root) return;
   plan = readStoredPlan() || newPlanFrom("threshold");
+  readSlot();
   root.addEventListener("change", onChange);
   root.addEventListener("click", onClick);
   initDragAndDrop();

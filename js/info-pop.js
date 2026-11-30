@@ -8,12 +8,13 @@
 // position:relative ; le panneau s'ancre donc sur cet en-tête.
 
 import { icon } from "./icons.js";
+import { t } from "./i18n.js";
 
 let uid = 0;
 
 // Renvoie le HTML (bouton + panneau) à injecter dans un en-tête de carte.
 // `bodyHTML` = contenu déjà en HTML (paragraphes courts, <b> autorisés).
-export function infoPop(title, bodyHTML, label = "À propos de cette métrique") {
+export function infoPop(title, bodyHTML, label = t("À propos de cette métrique")) {
   const id = `ipop-${++uid}`;
   return (
     `<button type="button" class="info-pop-btn" aria-label="${label}" aria-expanded="false" aria-controls="${id}" title="${label}">${icon("info", 15)}</button>` +

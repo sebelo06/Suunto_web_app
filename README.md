@@ -1,15 +1,17 @@
 # Suivi Suunto — application desktop
 
+**Français** · [English](README.en.md)
+
 Application de bureau (Electron) pour suivre ses données Suunto : séances,
 sommeil, récupération, évolution des métriques, et éditeur d'itinéraire avec
 snap-to-road et export GPX.
 
 Tout tourne **en local sur ta machine** : la fenêtre Electron embarque un
-backend Express qui encapsule `suunto-api-wrapper` et sert le frontend
-(HTML/CSS/JS, modules ES natifs, sans build step). Le backend et le frontend
-partagent la **même origine** (`http://localhost:<port>`, port choisi
-dynamiquement) — il n'y a donc ni CORS, ni configuration réseau, ni serveur
-distant à gérer. Tes identifiants Suunto ne quittent jamais ta machine.
+backend Express qui interroge l'**API officielle Suunto** (OAuth 2) et sert le
+frontend (HTML/CSS/JS, modules ES natifs, sans build step). Le backend et le
+frontend partagent la **même origine** (`http://localhost:3000`) — il n'y a
+donc ni CORS, ni configuration réseau, ni serveur distant à gérer. Ton mot de
+passe Suunto n'est saisi que sur le site de Suunto.
 
 ## Installation (utilisateurs)
 
@@ -48,9 +50,27 @@ npm install
 npm run desktop
 ```
 
-Une fenêtre native s'ouvre. Au premier lancement, connecte-toi avec ton
-email / mot de passe Suunto. La connexion est ensuite **mémorisée de façon
-chiffrée** (voir ci-dessous) : les fois suivantes, l'app rouvre déjà connectée.
+Une fenêtre native s'ouvre. Au premier lancement, clique sur **« Se connecter
+avec Suunto »** : la page Suunto s'ouvre, tu t'y connectes et autorises l'app.
+La connexion est ensuite **mémorisée de façon chiffrée** (voir ci-dessous) :
+les fois suivantes, l'app rouvre déjà connectée.
+
+### Identifiants de l'API Suunto
+
+Le backend a besoin des identifiants de l'app déclarée sur
+[apizone.suunto.com](https://apizone.suunto.com) (*Profile*), dans `.env`
+(voir `.env.example`) :
+
+```
+SUUNTO_CLIENT_ID=…          # OAuth application settings > Client ID
+SUUNTO_CLIENT_SECRET=…      # le secret défini dans ces mêmes réglages
+SUUNTO_SUBSCRIPTION_KEY=…   # Subscriptions > Primary key
+```
+
+L'URI de retour déclarée sur le portail doit être exactement
+`http://localhost:3000/api/oauth/callback` (le backend web comme l'app desktop
+écoutent sur le port 3000). En dev web, `SUUNTO_DEV_TOKEN_FILE` garde la
+connexion entre deux redémarrages de `npm run dev`.
 
 ## Mode démo (sans compte Suunto)
 
@@ -109,14 +129,15 @@ Exécuter quand même »), et macOS demande clic droit → « Ouvrir » (ou
 
 ## Connexion et confidentialité
 
-- Le **mot de passe n'est jamais stocké**. Au login, il sert une seule fois à
-  obtenir un `sessionKey` (jeton bearer révocable côté Suunto) auprès de l'API.
-- Ce `sessionKey` est persisté dans le dossier `userData` de l'app, **chiffré
-  au repos** via `safeStorage` d'Electron (adossé au Keychain macOS / DPAPI
-  Windows / libsecret Linux) — voir `electron/persistence.js`.
-- Au démarrage, si un credential valide existe, l'app réhydrate la session sans
-  redemander le mot de passe (voir la route `/session` dans `src/routes/auth.js`).
-- « Se déconnecter » efface le credential persisté.
+- Connexion par **OAuth 2** : le mot de passe n'est saisi que sur la page de
+  Suunto ; l'app ne le voit jamais. Elle reçoit un access token (24 h) et un
+  refresh token, révocables côté Suunto.
+- En desktop, ces jetons sont persistés dans le dossier `userData` de l'app,
+  **chiffrés au repos** via `safeStorage` d'Electron (adossé au Keychain macOS /
+  DPAPI Windows / libsecret Linux) — voir `electron/persistence.js`.
+- L'access token est renouvelé automatiquement avec le refresh token
+  (`src/suunto/client.js`) : l'app rouvre déjà connectée.
+- « Se déconnecter » efface les jetons persistés.
 
 ## Architecture
 
@@ -138,7 +159,8 @@ src/
     sessionPersistence.js  Seam de persistance (no-op par défaut, branché en desktop)
   middleware/auth.js   Garde-fous requireSuuntoClient / requireSession
   routes/              Un fichier par groupe d'endpoints (auth, workouts, wellness, guides, route)
-  utils/unwrap.js      Normalisation des réponses API Suunto
+  suunto/              API officielle : OAuth, client HTTP, adaptation séances / 24/7
+  utils/               unwrap (réponses Suunto), polyline (tracés), zip (paquets de guides)
   demo/                Données fictives du mode démo (SUUNTO_DEMO=1)
 
 index.html             Squelette de la page (charge css/styles.css et js/main.js)
@@ -148,8 +170,8 @@ js/                    Un module par responsabilité (api, auth, workouts,
                        theme, charts, icons, format, config, state, dom)
 ```
 
-En desktop, `electron/server.js` écoute sur un port libre (`0`), injecte à la
-volée l'origine réelle dans le `<meta name="api-base">` de `index.html`, et
+En desktop, `electron/server.js` écoute sur le port 3000 (imposé par l'URI de
+retour OAuth), injecte à la volée l'origine réelle dans le `<meta name="api-base">` de `index.html`, et
 sert `js/`, `css/`, `images/` en statique. Le frontend appelle donc l'API en
 same-origin, sans configuration.
 
@@ -160,14 +182,16 @@ est géré automatiquement en same-origin) :
 
 | Méthode | Route                    | Description                                 |
 | ------- | ------------------------ | ------------------------------------------- |
-| POST    | `/api/login`             | `{ email, password }` → ouvre la session    |
+| GET     | `/api/oauth/start`       | Redirige vers la page d'autorisation Suunto |
+| GET     | `/api/oauth/callback`    | Retour de Suunto : ouvre la session         |
 | POST    | `/api/logout`            | Détruit la session et le credential persisté |
 | GET     | `/api/session`           | Indique si l'app est déjà authentifiée      |
-| GET     | `/api/workouts?limit=20` | Dernières séances                           |
-| GET     | `/api/wellness/sleep`    | Données de sommeil                          |
+| GET     | `/api/workouts?limit=20` | Dernières séances ; `&routes=1` ajoute les tracés |
+| GET     | `/api/workouts/:user/:key` | Détail d'une séance (avec tracé)          |
+| GET     | `/api/workouts/:user/:key/data` | FC seconde/seconde et points GPS     |
+| GET     | `/api/wellness/sleep`    | Nuits des 90 derniers jours                 |
 | GET     | `/api/wellness/recovery` | Récupération / stress                       |
 | GET     | `/api/wellness/activity` | Activité 24/7 (pas, énergie) ; `?since=<ms>`, 7 jours par défaut |
-| GET     | `/api/wellness/sleepstages` | Phases de sommeil ; `?since=<ms>`        |
 | POST    | `/api/guides`            | `{ guide, icon, guideId? }` → crée ou remplace un Guide SuuntoPlus sur le compte |
 | POST    | `/api/route/snap`        | `{ points: [{lat,lng}], activityType }` → aligne l'itinéraire sur les chemins (BRouter) |
 
@@ -198,9 +222,22 @@ obtenu par un filtre CSS appliqué aux tuiles.
 
 - `npm run dev` — lance le backend seul en watch (`node --watch server.js`) sur
   `http://localhost:3000`, utile pour itérer sur l'API sans relancer Electron.
-- `npm test` — lance les tests unitaires du planificateur (`test/`, `node --test`).
+- `npm test` — lance les tests unitaires (`test/`, `node --test`), dont la couverture de la traduction.
 - Le frontend n'a pas d'étape de build : édite `js/`, `css/`, `index.html` et
   recharge la fenêtre (`Cmd/Ctrl+R`).
 - Posture de sécurité de la fenêtre : `nodeIntegration: false` et
   `contextIsolation: true` — le renderer n'a aucun accès Node. Les liens
   externes s'ouvrent dans le navigateur système.
+
+### Traduire l'interface
+
+L'app est disponible en **français et en anglais** (sélecteur FR / EN en haut de
+page ; par défaut, la langue du navigateur). Le français est la langue source :
+la clé de traduction **est** le texte français.
+
+- Code JS : `t("Texte français")`, avec paramètres `t("{n} séances", { n })`
+  (`js/i18n.js`). Nombres et dates : `fmt()` / `getLocale()`.
+- HTML statique (`index.html`) : traduit automatiquement au chargement.
+- Les textes anglais sont dans `js/locales/en.js`. Une clé absente retombe sur le
+  français, et `npm test` échoue si un `t()`, un texte HTML ou un message d'erreur
+  du backend n'a pas d'entrée anglaise.

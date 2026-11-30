@@ -3,6 +3,7 @@ import { state } from "./state.js";
 import { api } from "./api.js";
 import { addTileLayer } from "./theme.js";
 import { decodePolyline } from "./map.js";
+import { t } from "./i18n.js";
 
 const overviewStatus = document.getElementById("overview-status");
 const overviewLoadBtn = document.getElementById("overview-load");
@@ -22,14 +23,14 @@ export function initOverviewMap() {
 // lignes se chevauchent, à la manière d'une carte de chaleur.
 async function loadOverviewRoutes() {
   overviewLoadBtn.disabled = true;
-  overviewStatus.textContent = "Chargement des séances…";
+  overviewStatus.textContent = t("Chargement des séances…");
 
   try {
-    const workouts = await api("/api/workouts?limit=50");
+    const workouts = await api("/api/workouts?limit=50&routes=1");
     const withRoute = workouts.filter((w) => w.polyline);
 
     if (!withRoute.length) {
-      overviewStatus.textContent = "Aucune séance avec tracé GPS trouvée parmi les 50 dernières.";
+      overviewStatus.textContent = t("Aucune séance avec tracé GPS trouvée parmi les 50 dernières.");
       overviewLoadBtn.disabled = false;
       return;
     }
@@ -51,7 +52,7 @@ async function loadOverviewRoutes() {
       state.overviewMap.fitBounds(L.latLngBounds(allBounds), { padding: [24, 24] });
     }
 
-    overviewStatus.textContent = `${withRoute.length} séance${withRoute.length > 1 ? "s" : ""} affichée${withRoute.length > 1 ? "s" : ""} sur ${workouts.length} chargée${workouts.length > 1 ? "s" : ""}.`;
+    overviewStatus.textContent = t(withRoute.length > 1 ? "{shown} séances affichées sur {total} chargées." : "{shown} séance affichée sur {total} chargées.", { shown: withRoute.length, total: workouts.length });
   } catch (err) {
     overviewStatus.textContent = err.message;
   } finally {

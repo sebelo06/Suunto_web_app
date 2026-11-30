@@ -10,6 +10,7 @@ import { recenterEditorMap } from "./route-editor.js";
 import { updateReadinessWorkouts } from "./readiness.js";
 import { updateKpiData } from "./kpi.js";
 import { loadHistory } from "./history.js";
+import { t, getLocale } from "./i18n.js";
 
 const workoutList = document.getElementById("workout-list");
 const workoutLoadMoreBtn = document.getElementById("workout-load-more");
@@ -26,11 +27,11 @@ function renderTrendChart(workouts) {
   const recent = [...workouts].slice(0, 8).reverse();
   const items = recent.map((w) => ({
     value: (w.totalDistance || 0) / 1000,
-    label: new Date(w.startTime).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }),
+    label: new Date(w.startTime).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" }),
   }));
   const distColor = getComputedStyle(document.documentElement).getPropertyValue("--signal").trim() || "#ff6a3d";
   renderLineChart(trendCard, items, { color: distColor, formatValue: (v) => `${v.toFixed(1)} km` });
-  if (trendHint) trendHint.textContent = items.length ? "Distance (km) des 8 dernières séances" : "";
+  if (trendHint) trendHint.textContent = items.length ? t("Distance (km) des 8 dernières séances") : "";
 }
 
 // Formule de Riegel (T2 = T1 * (D2/D1)^1.06) : on prend la course à
@@ -50,7 +51,7 @@ function renderRacePredictor(workouts) {
     (w) => w.activityId === 1 && w.totalDistance > 1000 && w.totalTime > 0 && new Date(w.startTime).getTime() >= since
   );
   if (!runs.length) {
-    card.innerHTML = `<div class="empty"><span class="empty-icon">${icon("activity", 28)}</span>Pas assez de courses à pied récentes pour prédire un temps.</div>`;
+    card.innerHTML = `<div class="empty"><span class="empty-icon">${icon("activity", 28)}</span>${t("Pas assez de courses à pied récentes pour prédire un temps.")}</div>`;
     if (hint) hint.textContent = "";
     return;
   }
@@ -69,8 +70,8 @@ function renderRacePredictor(workouts) {
   const targets = [
     { label: "5 km", d: 5000 },
     { label: "10 km", d: 10000 },
-    { label: "Semi", d: 21097 },
-    { label: "Marathon", d: 42195 },
+    { label: t("Semi"), d: 21097 },
+    { label: t("Marathon"), d: 42195 },
   ];
 
   card.innerHTML = `
@@ -83,7 +84,7 @@ function renderRacePredictor(workouts) {
         .join("")}
     </div>
   `;
-  if (hint) hint.textContent = `Basé sur ta course du ${new Date(best.startTime).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })} (${formatDistance(best.totalDistance)})`;
+  if (hint) hint.textContent = t("Basé sur ta course du {date} ({distance})", { date: new Date(best.startTime).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" }), distance: formatDistance(best.totalDistance) });
 }
 
 // Grille de régularité façon GitHub : 14 dernières semaines, une case
@@ -100,9 +101,13 @@ function renderCalendarHeatmap(workouts) {
   start.setDate(today.getDate() - (WEEKS * 7 - 1));
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // recule jusqu'au lundi
 
+  // Clé en date locale : toISOString() convertit en UTC et décale d'un jour
+  // les minuit locaux (UTC+1/+2), d'où des séances affichées la veille/le lendemain.
+  const dayKey = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const byDay = {};
   workouts.forEach((w) => {
-    const key = new Date(w.startTime).toISOString().slice(0, 10);
+    const key = dayKey(new Date(w.startTime));
     byDay[key] = (byDay[key] || 0) + (w.totalDistance || 0);
   });
   const maxVal = Math.max(...Object.values(byDay), 1);
@@ -110,7 +115,7 @@ function renderCalendarHeatmap(workouts) {
   const weeks = [];
   let week = [];
   for (const cur = new Date(start); cur <= today; cur.setDate(cur.getDate() + 1)) {
-    const key = cur.toISOString().slice(0, 10);
+    const key = dayKey(cur);
     const val = byDay[key] || 0;
     const ratio = val / maxVal;
     const level = val === 0 ? 0 : ratio > 0.75 ? 4 : ratio > 0.5 ? 3 : ratio > 0.25 ? 2 : 1;
@@ -123,7 +128,7 @@ function renderCalendarHeatmap(workouts) {
   const monthsHtml = weeks
     .map((w) => {
       const m = w[0].date.getMonth();
-      const label = m !== lastMonth ? w[0].date.toLocaleDateString("fr-FR", { month: "short" }) : "";
+      const label = m !== lastMonth ? w[0].date.toLocaleDateString(getLocale(), { month: "short" }) : "";
       lastMonth = m;
       return `<span>${label}</span>`;
     })
@@ -133,19 +138,19 @@ function renderCalendarHeatmap(workouts) {
     .map((w) =>
       w
         .map((c) => {
-          const dateLabel = c.date.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" });
+          const dateLabel = c.date.toLocaleDateString(getLocale(), { day: "2-digit", month: "long", year: "numeric" });
           const valLabel = c.val ? formatDistance(c.val) : "";
-          return `<div class="heatmap-cell level-${c.level}" role="img" tabindex="-1" aria-label="${dateLabel} : ${valLabel || "aucune séance"}" data-date="${dateLabel}" data-val="${valLabel}"></div>`;
+          return `<div class="heatmap-cell level-${c.level}" role="img" tabindex="-1" aria-label="${dateLabel} : ${valLabel || t("aucune séance")}" data-date="${dateLabel}" data-val="${valLabel}"></div>`;
         })
         .join("")
     )
     .join("");
 
-  const dayLabels = ["Lun", "", "Mer", "", "", "Sam", ""];
+  const dayLabels = [t("Lun"), "", t("Mer"), "", t("Ven"), "", t("Dim")];
   const daysHtml = dayLabels.map((d) => `<span>${d}</span>`).join("");
 
   container.innerHTML = `
-    <div class="heatmap-wrap" role="group" aria-label="Régularité : distance par jour, flèches pour parcourir">
+    <div class="heatmap-wrap" role="group" aria-label="${t("Régularité : distance par jour, flèches pour parcourir")}">
       <div class="heatmap-days">${daysHtml}</div>
       <div class="heatmap-main">
         <div class="heatmap-months">${monthsHtml}</div>
@@ -154,16 +159,16 @@ function renderCalendarHeatmap(workouts) {
       <div class="heatmap-tooltip" id="heatmap-tooltip"></div>
     </div>
     <div class="heatmap-legend">
-      <span>Moins</span>
+      <span>${t("Moins")}</span>
       <div class="heatmap-cell level-0"></div>
       <div class="heatmap-cell level-1"></div>
       <div class="heatmap-cell level-2"></div>
       <div class="heatmap-cell level-3"></div>
       <div class="heatmap-cell level-4"></div>
-      <span>Plus</span>
+      <span>${t("Plus")}</span>
     </div>
   `;
-  if (hint) hint.textContent = `${WEEKS} dernières semaines`;
+  if (hint) hint.textContent = t("{n} dernières semaines", { n: WEEKS });
 
   const tooltip = document.getElementById("heatmap-tooltip");
   const wrap = container.querySelector(".heatmap-wrap");
@@ -214,15 +219,15 @@ function renderWorkoutList() {
         <div class="workout-row-main">
           <div class="activity-icon">${icon(ACTIVITY_ICONS[w.activityId] || "mountain", 19)}</div>
           <div>
-            <div class="workout-activity">${ACTIVITY_NAMES[w.activityId] || "Séance"}</div>
-            <div class="workout-date">${new Date(w.startTime).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })}</div>
+            <div class="workout-activity">${ACTIVITY_NAMES[w.activityId] || t("Séance")}</div>
+            <div class="workout-date">${new Date(w.startTime).toLocaleDateString(getLocale(), { day: "2-digit", month: "short", year: "numeric" })}</div>
           </div>
         </div>
         <div class="workout-row-metrics">
-          <div class="workout-metric"><div class="value">${formatDuration(w.totalTime || 0)}</div><div class="label">Durée</div></div>
-          <div class="workout-metric"><div class="value">${formatDistance(w.totalDistance)}</div><div class="label">Distance</div></div>
-          <div class="workout-metric"><div class="value">${w.totalAscent != null ? `+${Math.round(w.totalAscent)} m` : "—"}</div><div class="label">D+</div></div>
-          <div class="workout-metric"><div class="value">${w.hrdata?.workoutAvgHR ? `${Math.round(w.hrdata.workoutAvgHR)} bpm` : "—"}</div><div class="label">FC moy</div></div>
+          <div class="workout-metric"><div class="value">${formatDuration(w.totalTime || 0)}</div><div class="label">${t("Durée")}</div></div>
+          <div class="workout-metric"><div class="value">${formatDistance(w.totalDistance)}</div><div class="label">${t("Distance")}</div></div>
+          <div class="workout-metric"><div class="value">${w.totalAscent != null ? `+${Math.round(w.totalAscent)} m` : "—"}</div><div class="label">${t("D+")}</div></div>
+          <div class="workout-metric"><div class="value">${w.hrdata?.workoutAvgHR ? `${Math.round(w.hrdata.workoutAvgHR)} bpm` : "—"}</div><div class="label">${t("FC moy")}</div></div>
         </div>
         <div class="workout-chevron">${icon("chevronRight", 18)}</div>
       </div>
@@ -263,7 +268,7 @@ export async function loadWorkouts() {
       .catch(() => { /* on garde le rendu provisoire */ });
 
     if (!workouts.length) {
-      workoutList.innerHTML = `<div class="empty"><span class="empty-icon">${icon("mountain", 28)}</span>Aucune séance trouvée.<br>Va enregistrer une sortie avec ta montre !</div>`;
+      workoutList.innerHTML = `<div class="empty"><span class="empty-icon">${icon("mountain", 28)}</span>${t("Aucune séance trouvée.")}<br>${t("Va enregistrer une sortie avec ta montre !")}</div>`;
       workoutLoadMoreBtn.style.display = "none";
       return;
     }
@@ -287,7 +292,7 @@ export async function loadMoreWorkouts() {
   if (workoutsLoadingMore || !workoutsHasMore) return;
   workoutsLoadingMore = true;
   workoutLoadMoreBtn.disabled = true;
-  workoutLoadMoreBtn.textContent = "Chargement…";
+  workoutLoadMoreBtn.textContent = t("Chargement…");
   try {
     const more = await api(`/api/workouts?limit=${WORKOUT_PAGE_SIZE}&offset=${workoutOffset}`);
     workoutOffset += more.length;
@@ -301,7 +306,7 @@ export async function loadMoreWorkouts() {
   } finally {
     workoutsLoadingMore = false;
     workoutLoadMoreBtn.disabled = false;
-    workoutLoadMoreBtn.textContent = "Charger plus de séances";
+    workoutLoadMoreBtn.textContent = t("Charger plus de séances");
   }
 }
 

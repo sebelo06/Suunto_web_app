@@ -4,6 +4,7 @@
 // aire dégradée sous la ligne, partagé par les tendances distance/sommeil
 // et l'onglet Évolution.
 import { icon } from "./icons.js";
+import { t } from "./i18n.js";
 
 // Lisse une série de points [x,y] via une spline Catmull-Rom convertie en
 // courbes de Bézier cubiques. Contrairement à l'astuce des points milieux, la
@@ -84,10 +85,10 @@ export function renderHrChart(container, samples, { color }) {
   // Marqueur au pic de FC (repère utile sans surcharger la courbe de points).
   const maxIdx = hrs.indexOf(hrMax);
   const [mx, my] = xy[maxIdx];
-  const peak = `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="3.5" fill="${color}" stroke="var(--bg-elevated)" stroke-width="2"><title>Pic ${hrMax} bpm à ${fmtT(pts[maxIdx].t - tMin)}</title></circle>`;
+  const peak = `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="3.5" fill="${color}" stroke="var(--bg-elevated)" stroke-width="2"><title>${t("Pic {hr} bpm à {time}", { hr: hrMax, time: fmtT(pts[maxIdx].t - tMin) })}</title></circle>`;
 
   container.innerHTML = `
-    <svg class="trend-svg" style="height:${height}px;" viewBox="0 0 ${width} ${height}" role="img" aria-label="Fréquence cardiaque : minimum ${Math.round(hrMin)} bpm, maximum ${hrMax} bpm, pic à ${fmtT(pts[maxIdx].t - tMin)}">
+    <svg class="trend-svg" style="height:${height}px;" viewBox="0 0 ${width} ${height}" role="img" aria-label="${t("Fréquence cardiaque : minimum {min} bpm, maximum {max} bpm, pic à {time}", { min: Math.round(hrMin), max: hrMax, time: fmtT(pts[maxIdx].t - tMin) })}">
       <defs>
         <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${color}" stop-opacity="0.32" />
@@ -107,7 +108,7 @@ export function renderHrChart(container, samples, { color }) {
 export function renderLineChart(container, items, { color, formatValue }) {
   if (!container) return;
   if (!items.length) {
-    container.innerHTML = `<div class="empty"><span class="empty-icon">${icon("trendingUp", 28)}</span>Pas encore assez de données pour une tendance.</div>`;
+    container.innerHTML = `<div class="empty"><span class="empty-icon">${icon("trendingUp", 28)}</span>${t("Pas encore assez de données pour une tendance.")}</div>`;
     return;
   }
 
@@ -158,7 +159,7 @@ export function renderLineChart(container, items, { color, formatValue }) {
   const labelEvery = Math.max(1, Math.ceil(items.length / maxXLabels));
 
   container.innerHTML = `
-    <svg class="trend-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Tendance sur ${items.length} points : de ${formatValue(items[0].value)} (${items[0].label}) à ${formatValue(items[items.length - 1].value)} (${items[items.length - 1].label}), minimum ${formatValue(min)}, maximum ${formatValue(max)}">
+    <svg class="trend-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${t("Tendance sur {n} points : de {from} ({fromLabel}) à {to} ({toLabel}), minimum {min}, maximum {max}", { n: items.length, from: formatValue(items[0].value), fromLabel: items[0].label, to: formatValue(items[items.length - 1].value), toLabel: items[items.length - 1].label, min: formatValue(min), max: formatValue(max) })}">
       <defs>
         <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${color}" stop-opacity="0.32" />

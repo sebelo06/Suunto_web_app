@@ -1,0 +1,146 @@
+{
+  "type": "sequence",
+  "name": "Test 3x3 min seuil",
+  "description": "Guide de test : 10 min d'échauffement, 3 x (3 min effort + 2 min récup), 5 min retour au calme.",
+  "shortDescription": "Test 3x3 min seuil",
+  "owner": "Suivi Suunto (perso)",
+  "url": "https://localhost/suivi-suunto",
+  "usage": "workout",
+  "externalId": "test-3x3-001",
+  "steps": [
+    {
+      "type": "fields",
+      "title": "Echauffement",
+      "createManualLap": true,
+      "fields": [
+        {
+          "type": "stepDurationCountdown",
+          "title": "Reste",
+          "value": 600.0
+        },
+        {
+          "type": "targetHeartRate",
+          "title": "FC cible",
+          "value": 128,
+          "min": 118,
+          "max": 138
+        },
+        {
+          "type": "heartRate",
+          "title": "FC moy",
+          "window": "workout",
+          "aggregate": "average"
+        }
+      ],
+      "transitions": [
+        {
+          "condition": {
+            "type": "stepDuration",
+            "value": 600.0
+          }
+        }
+      ],
+      "notification": {
+        "title": "Echauffement",
+        "text": "10 min facile en zone 2"
+      }
+    },
+    {
+      "type": "repeat",
+      "times": 3,
+      "steps": [
+        {
+          "type": "fields",
+          "title": "Effort",
+          "createManualLap": true,
+          "fields": [
+            {
+              "type": "stepDurationCountdown",
+              "title": "Reste",
+              "value": 180.0
+            },
+            {
+              "type": "targetHeartRate",
+              "title": "FC cible",
+              "value": 165,
+              "min": 158,
+              "max": 172
+            },
+            {
+              "type": "heartRate",
+              "title": "FC moy",
+              "window": "manualLap",
+              "aggregate": "average"
+            }
+          ],
+          "transitions": [
+            {
+              "condition": {
+                "type": "stepDuration",
+                "value": 180.0
+              }
+            }
+          ],
+          "notification": {
+            "title": "Effort",
+            "text": "3 min a allure seuil"
+          }
+        },
+        {
+          "type": "fields",
+          "title": "Recup",
+          "createManualLap": true,
+          "fields": [
+            {
+              "type": "stepDurationCountdown",
+              "title": "Reste",
+              "value": 120.0
+            },
+            {
+              "type": "targetHeartRate",
+              "title": "FC cible",
+              "value": 130,
+              "min": 115,
+              "max": 145
+            }
+          ],
+          "transitions": [
+            {
+              "condition": {
+                "type": "stepDuration",
+                "value": 120.0
+              }
+            }
+          ],
+          "notification": {
+            "title": "Recup",
+            "text": "2 min trot lent"
+          }
+        }
+      ]
+    },
+    {
+      "type": "fields",
+      "title": "Retour calme",
+      "createManualLap": true,
+      "fields": [
+        {
+          "type": "stepDurationCountdown",
+          "title": "Reste",
+          "value": 300.0
+        },
+        {
+          "type": "targetHeartRate",
+          "title": "FC cible",
+          "value": 120,
+          "min": 100,
+          "max": 135
+        }
+      ],
+      "notification": {
+        "title": "Retour calme",
+        "text": "5 min tres facile"
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { addTileLayer } from "./theme.js";
 import { fetchElevations } from "./map.js";
 import { icon } from "./icons.js";
 import { formatDistance, formatDuration } from "./format.js";
+import { t } from "./i18n.js";
 
 let editorPoints = []; // [{lat, lng}, ...] — points cliqués par l'utilisateur
 let editorMarkers = [];
@@ -159,7 +160,7 @@ async function performSnap({ auto } = {}) {
 
   const originalLabel = editorSnapBtn.textContent;
   editorSnapBtn.disabled = true;
-  editorSnapBtn.textContent = "Alignement…";
+  editorSnapBtn.textContent = t("Alignement…");
   if (!auto) editorSnapStatus.style.display = "none";
 
   // Numérote cet appel : si l'utilisateur édite le tracé ou change de sport
@@ -263,26 +264,26 @@ function renderRouteStats(stats, provider, points) {
 
   const tiles = [];
   if (Number.isFinite(stats?.distanceMeters)) {
-    tiles.push(tile("activity", "var(--signal)", formatDistance(stats.distanceMeters), "", "Distance"));
+    tiles.push(tile("activity", "var(--signal)", formatDistance(stats.distanceMeters), "", t("Distance")));
   }
   if (Number.isFinite(gain)) {
-    tiles.push(tile("mountain", "var(--signal)", String(Math.round(gain)), "m", "Dénivelé +"));
+    tiles.push(tile("mountain", "var(--signal)", String(Math.round(gain)), "m", t("Dénivelé +")));
   }
   if (Number.isFinite(loss)) {
-    tiles.push(tile("mountain", "#5b8def", String(Math.round(loss)), "m", "Dénivelé −"));
+    tiles.push(tile("mountain", "#5b8def", String(Math.round(loss)), "m", t("Dénivelé −")));
   }
   if (Number.isFinite(stats?.durationSeconds) && stats.durationSeconds > 0) {
-    tiles.push(tile("gauge", "#c084fc", formatDuration(stats.durationSeconds), "", "Durée est."));
+    tiles.push(tile("gauge", "#c084fc", formatDuration(stats.durationSeconds), "", t("Durée est.")));
   }
   const badge = ENGINE_LABELS[provider]
-    ? `<span class="route-engine-badge">Tracé aligné via ${ENGINE_LABELS[provider]}</span>`
+    ? `<span class="route-engine-badge">${t("Tracé aligné via {engine}", { engine: ENGINE_LABELS[provider] })}</span>`
     : "";
   routeTilesEl.innerHTML = tiles.join("") + badge;
 
   const elevationFig = document.getElementById("route-elevation");
   if (elev) {
     elevationFig.hidden = false;
-    routeElevRangeEl.textContent = `${Math.round(elev.max)} m max · ${Math.round(elev.min)} m min`;
+    routeElevRangeEl.textContent = t("{max} m max · {min} m min", { max: Math.round(elev.max), min: Math.round(elev.min) });
     renderElevationChart(elev);
   } else {
     elevationFig.hidden = true;
@@ -459,9 +460,9 @@ function buildGpx(points, name) {
     })
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Suivi Suunto" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Suunto Tracker" xmlns="http://www.topografix.com/GPX/1/1">
   <trk>
-    <name>${(name || "Itinéraire").replace(/[<>&]/g, "")}</name>
+    <name>${(name || t("Itinéraire")).replace(/[<>&]/g, "")}</name>
     <trkseg>
 ${trkpts}
     </trkseg>
@@ -474,7 +475,7 @@ async function downloadGpx() {
 
   editorDownloadBtn.disabled = true;
   const originalLabel = editorDownloadBtn.textContent;
-  editorDownloadBtn.textContent = "Calcul du tracé…";
+  editorDownloadBtn.textContent = t("Calcul du tracé…");
 
   // Quand le tracé aligné porte déjà l'altitude à chaque point (renvoyée par
   // BRouter), on l'exporte tel quel : pas de densification ni
@@ -488,7 +489,7 @@ async function downloadGpx() {
     pointsWithElevation = snappedRoute;
   } else {
     const densePoints = densifyRoute(snappedRoute || editorPoints);
-    editorDownloadBtn.textContent = "Récupération de l'altitude…";
+    editorDownloadBtn.textContent = t("Récupération de l'altitude…");
     pointsWithElevation = densePoints;
     try {
       const elevations = await fetchElevations(densePoints);
@@ -502,9 +503,9 @@ async function downloadGpx() {
   const blob = new Blob([gpx], { type: "application/gpx+xml" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  const safeName = (routeNameInput.value || "itineraire").trim().replace(/\s+/g, "-").toLowerCase();
+  const safeName = (routeNameInput.value || t("itineraire")).trim().replace(/\s+/g, "-").toLowerCase();
   a.href = url;
-  a.download = `${safeName || "itineraire"}.gpx`;
+  a.download = `${safeName || t("itineraire")}.gpx`;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -88,10 +88,10 @@ async function colorRouteByElevation(map, initialLine, points) {
     if (map.hasLayer(initialLine)) map.removeLayer(initialLine);
     L.hotline(hotlineData, {
       min, max,
-      // Dégradé bleu → magenta → rouge : très saturé, donc bien
-      // lisible sur le fond de carte clair (et sur son inversion sombre).
-      palette: { 0.0: "#2563eb", 0.5: "#d946ef", 1.0: "#f43f5e" },
-      weight: 4,
+      // Dégradé chaud orange → rouge-orange → rouge profond : teintes rares
+      // sur le fond de carte (vert/beige), donc la trace ressort partout.
+      palette: { 0.0: "#ff9f1c", 0.5: "#ff4a1c", 1.0: "#c1121f" },
+      weight: 5,
       outlineWidth: 0,
     }).addTo(map);
   } catch (err) {
@@ -107,11 +107,14 @@ export function buildRouteMap(containerId, points) {
     state.currentTileLayer = addTileLayer(map, state.currentTheme);
 
     const latLngs = points; // déjà au format [lat, lng]
-    const initialLine = L.polyline(latLngs, { color: "#7c3aed", weight: 3.5 }).addTo(map);
+    // Liseré blanc sous la trace pour la détacher du fond de carte
+    // (CyclOSM dessine déjà ses propres itinéraires en violet/bleu).
+    L.polyline(latLngs, { color: "#ffffff", weight: 8, opacity: 0.9, lineJoin: "round" }).addTo(map);
+    const initialLine = L.polyline(latLngs, { color: "#ff4a1c", weight: 4.5, lineJoin: "round" }).addTo(map);
     map.fitBounds(initialLine.getBounds(), { padding: [24, 24] });
 
-    L.circleMarker(latLngs[0], { radius: 6, color: "#2563eb", fillColor: "#2563eb", fillOpacity: 1 }).addTo(map);
-    L.circleMarker(latLngs[latLngs.length - 1], { radius: 6, color: "#f43f5e", fillColor: "#f43f5e", fillOpacity: 1 }).addTo(map);
+    L.circleMarker(latLngs[0], { radius: 6, color: "#ffffff", weight: 2, fillColor: "#2563eb", fillOpacity: 1 }).addTo(map);
+    L.circleMarker(latLngs[latLngs.length - 1], { radius: 6, color: "#ffffff", weight: 2, fillColor: "#111827", fillOpacity: 1 }).addTo(map);
 
     // Amélioration progressive : une fois l'altitude récupérée pour
     // chaque point, on remplace le trait uni par un tracé coloré du

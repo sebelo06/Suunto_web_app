@@ -14,6 +14,8 @@
 // `timeInZone0..5` figés par la montre, et à défaut la FC moyenne de la
 // séance. Aucune nouvelle intégration requise.
 
+import { t } from "./i18n.js";
+
 // --- Seuils de zones (source unique, partagée avec l'UI du détail) ----------
 // Bornes entre Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5, en % de FC max. Configurables par
 // l'usager et persistées en localStorage ; c'est la même clé que celle lue
@@ -274,10 +276,10 @@ export const ACWR_CHRONIC_DAYS = 28;
 // le risque ; en dessous on se désentraîne, au-dessus le risque grimpe.
 export function acwrStatus(ratio) {
   if (ratio == null) return { key: "none", label: "—" };
-  if (ratio < 0.8) return { key: "low", label: "Sous-charge" };
-  if (ratio <= 1.3) return { key: "optimal", label: "Optimal" };
-  if (ratio <= 1.5) return { key: "watch", label: "Prudence" };
-  return { key: "high", label: "Risque élevé" };
+  if (ratio < 0.8) return { key: "low", label: t("Sous-charge") };
+  if (ratio <= 1.3) return { key: "optimal", label: t("Optimal") };
+  if (ratio <= 1.5) return { key: "watch", label: t("Prudence") };
+  return { key: "high", label: t("Risque élevé") };
 }
 
 // Σ TRIMP sur les n derniers jours se terminant à l'index `end` (inclus).
