@@ -408,53 +408,75 @@ function render() {
     : t("FC max inconnue : les zones ne sont pas converties en bpm");
   const paceInfo = t(ctx.paceFromRuns ? "{pace} (médiane de tes courses, 90 j)" : "{pace} (valeur par défaut)", { pace: formatPaceValue(ctx.paceSecPerKm) });
 
+  // Mise en page de la maquette : construction de la séance à gauche,
+  // aperçu / effet sur la charge / envoi à droite.
   root.innerHTML = `
-    <div class="card pl-card">
-      ${suggestionHtml()}
-      <div class="pl-section-label">${t("Ou partir d'un modèle")}</div>
-      <div class="pl-templates" role="group" aria-label="${t("Modèles de séance")}">
-        ${TEMPLATES.map((t) => `<button type="button" class="pl-chip" data-act="template" data-id="${t.id}" title="${escapeHtml(t.blurb)}">${escapeHtml(t.label)}</button>`).join("")}
-      </div>
-      <div class="pl-name-row">
-        <label for="pl-name">${t("Nom de la séance")}</label>
-        <input type="text" id="pl-name" data-f="name" value="${escapeHtml(plan.name)}" maxlength="60">
-      </div>
+    <div class="pl-layout">
+      <section class="pl-main" aria-label="${t("Étapes de la séance")}">
+        <div class="td-card pl-card pl-top">
+          ${suggestionHtml()}
+          <div class="pl-templates-row">
+            <span class="pl-hint">${t("Ou partir d'un modèle")}</span>
+            <div class="pl-templates" role="group" aria-label="${t("Modèles de séance")}">
+              ${TEMPLATES.map((t) => `<button type="button" class="pl-chip" data-act="template" data-id="${t.id}" title="${escapeHtml(t.blurb)}">${escapeHtml(t.label)}</button>`).join("")}
+            </div>
+          </div>
+          <div class="pl-top-fields">
+            <div class="pl-name-row">
+              <label for="pl-name">${t("Nom de la séance")}</label>
+              <input type="text" id="pl-name" data-f="name" value="${escapeHtml(plan.name)}" maxlength="60">
+            </div>
+            <div class="pl-when-block">
+              <span class="pl-when-label">${t("Date de la séance")}</span>
+              <div class="pl-when">
+                <span class="pl-quick">
+                  <button type="button" data-act="day" data-d="0">${t("Aujourd'hui")}</button>
+                  <button type="button" data-act="day" data-d="1">${t("Demain")}</button>
+                  <button type="button" data-act="day" data-d="7">${t("Dans 7 j")}</button>
+                </span>
+                <input type="date" id="pl-date" aria-label="${t("Jour de la séance")}" value="${plannedDate}" min="${isoDate(0)}" max="${isoDate(MAX_AHEAD_DAYS)}">
+                <input type="time" id="pl-time" aria-label="${t("Heure de départ")}" value="${plannedTime}">
+              </div>
+              <span class="pl-hint">${escapeHtml(dateLabel(plannedDate))}</span>
+            </div>
+          </div>
+        </div>
 
-      <div class="pl-editor">${editorHtml()}</div>
-      <div class="pl-add-row">
-        <button type="button" class="pl-add" data-act="add-step">${icon("plus", 13)}${t("Ajouter une étape")}</button>
-        <button type="button" class="pl-add" data-act="add-repeat">${icon("plus", 13)}${t("Ajouter une répétition")}</button>
-      </div>
+        <div class="td-card pl-card pl-profile">
+          <div class="td-head"><h3 class="td-label">${t("Profil d'intensité")}</h3><span class="pl-hint">${formatDuration(secs)}</span></div>
+          ${previewHtml()}
+          <div class="pl-legend">${ZONE_COLORS.map((c, i) => `<span><i style="background:${c}"></i>Z${i + 1}</span>`).join("")}</div>
+        </div>
 
-      <div class="pl-section-label">${t("Aperçu")}</div>
-      ${previewHtml()}
-      <div class="pl-legend">${ZONE_COLORS.map((c, i) => `<span><i style="background:${c}"></i>Z${i + 1}</span>`).join("")}</div>
+        <div class="pl-editor">${editorHtml()}</div>
+        <div class="pl-add-row">
+          <button type="button" class="pl-add" data-act="add-step">${icon("plus", 13)}${t("Ajouter une étape")}</button>
+          <button type="button" class="pl-add" data-act="add-repeat">${icon("plus", 13)}${t("Ajouter une répétition")}</button>
+        </div>
+      </section>
 
-      <div class="pl-tiles">
-        <div class="detail-stat"><div class="value">${formatDuration(secs)}</div><div class="label">${t("Durée")}</div></div>
-        <div class="detail-stat"><div class="value">${(planMeters(plan, ctx.paceSecPerKm) / 1000).toFixed(1)} km</div><div class="label">${t("Distance estimée")}</div></div>
-        <div class="detail-stat" title="${t("TRIMP d'Edwards prévisionnel : Σ minutes × poids de la zone visée")}"><div class="value">${Math.round(trimp)}</div><div class="label">${t("Charge (TRIMP)")}</div></div>
-        <div class="detail-stat"><div class="value">${formatDuration(hard)}</div><div class="label">${t("En zones 4-5")}</div></div>
-      </div>
-      <p class="pl-hint pl-context">${escapeHtml(hrInfo)} · ${t("allure de référence")} ${escapeHtml(paceInfo)}</p>
+      <aside class="pl-aside" aria-label="${t("Aperçu et export")}">
+        <section class="td-card pl-card">
+          <h3 class="td-label">${t("Aperçu")}</h3>
+          <dl class="pl-facts">
+            <div><dt>${t("Durée")}</dt><dd>${formatDuration(secs)}</dd></div>
+            <div><dt>${t("Distance estimée")}</dt><dd>${(planMeters(plan, ctx.paceSecPerKm) / 1000).toFixed(1)} km</dd></div>
+            <div title="${t("TRIMP d'Edwards prévisionnel : Σ minutes × poids de la zone visée")}"><dt>${t("Charge (TRIMP)")}</dt><dd>${Math.round(trimp)}</dd></div>
+            <div><dt>${t("En zones 4-5")}</dt><dd>${formatDuration(hard)}</dd></div>
+          </dl>
+          <p class="pl-hint pl-context">${escapeHtml(hrInfo)} · ${t("allure de référence")} ${escapeHtml(paceInfo)}</p>
+        </section>
 
-      <div class="pl-section-label">${t("Date de la séance")}</div>
-      <div class="pl-when">
-        <input type="date" id="pl-date" aria-label="${t("Jour de la séance")}" value="${plannedDate}" min="${isoDate(0)}" max="${isoDate(MAX_AHEAD_DAYS)}">
-        <input type="time" id="pl-time" aria-label="${t("Heure de départ")}" value="${plannedTime}">
-        <span class="pl-hint">${escapeHtml(dateLabel(plannedDate))}</span>
-        <span class="pl-quick">
-          <button type="button" data-act="day" data-d="0">${t("Aujourd'hui")}</button>
-          <button type="button" data-act="day" data-d="1">${t("Demain")}</button>
-          <button type="button" data-act="day" data-d="7">${t("Dans 7 j")}</button>
-        </span>
-      </div>
+        <section class="td-card pl-card">
+          <h3 class="td-label">${t("Effet sur la charge")}</h3>
+          ${projectionHtml(trimp)}
+        </section>
 
-      <div class="pl-section-label">${t("Effet sur la charge")}</div>
-      ${projectionHtml(trimp)}
-
-      <div class="pl-section-label">${t("Envoyer sur la montre")}</div>
-      ${exportHtml(check.errors, check.warnings)}
+        <section class="td-card pl-card">
+          <h3 class="td-label">${t("Envoyer sur la montre")}</h3>
+          ${exportHtml(check.errors, check.warnings)}
+        </section>
+      </aside>
     </div>`;
 }
 

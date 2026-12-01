@@ -7,7 +7,7 @@ import { api } from "./api.js";
 import { icon, ACTIVITY_NAMES, ACTIVITY_ICONS } from "./icons.js";
 import { escapeHtml } from "./dom.js";
 import { formatDuration, formatPaceValue } from "./format.js";
-import { renderLineChart } from "./charts.js";
+import { renderComboChart } from "./charts.js";
 import { readHrZoneThresholds } from "./training-load.js";
 import { t, getLocale } from "./i18n.js";
 
@@ -153,7 +153,7 @@ const EVO_METRICS = {
   vo2max: { label: t("VO2max effectif"), color: "#8e6fe8", compute: aggVo2max, format: (v) => v.toFixed(1) + " ml/kg/min", higherIsBetter: true },
   aerobicEff: { label: t("Efficience aérobie"), color: "#3dd68c", compute: aggAerobicEfficiency, format: (v) => v.toFixed(2) + " m/min/bpm", higherIsBetter: true },
 };
-const EVO_PERIOD_COUNT = 8;
+const EVO_PERIOD_COUNT = 12; // 12 dernières périodes, comme la maquette Progression
 const EVO_PERIOD_LABELS = { week: t("semaine"), month: t("mois"), year: t("année") };
 
 function readStoredEvoPeriod() { try { return localStorage.getItem("suunto-evo-period"); } catch { return null; } }
@@ -210,10 +210,10 @@ function evoPeriodLabel(date, granularity) {
 
 // Génère les N dernières périodes calendaires (même sans séance dedans,
 // pour bien visualiser les coupures) et y range les séances correspondantes.
-function buildEvoPeriods(workouts, granularity) {
+function buildEvoPeriods(workouts, granularity, count = EVO_PERIOD_COUNT) {
   const starts = [];
   let cursor = evoPeriodStart(new Date(), granularity);
-  for (let i = 0; i < EVO_PERIOD_COUNT; i++) {
+  for (let i = 0; i < count; i++) {
     starts.unshift(cursor);
     const prevDay = new Date(cursor);
     prevDay.setDate(prevDay.getDate() - 1);
@@ -302,14 +302,25 @@ export function renderEvolution() {
   // Périodes triées de la plus récente à la plus ancienne pour le tableau.
   const periodsDesc = buildEvoPeriods(filtered, evoPeriod).reverse();
 
-  const primaryKey = evoMetrics[0];
-  const primary = EVO_METRICS[primaryKey];
+  // Graphique de la maquette : 1re métrique choisie en barres, 2e en courbe.
+  const primary = EVO_METRICS[evoMetrics[0]];
+  const secondary = evoMetrics[1] ? EVO_METRICS[evoMetrics[1]] : null;
   if (primary && chart) {
     const chrono = [...periodsDesc].reverse();
-    const items = chrono.map((p) => ({ value: primary.compute(p.items) ?? 0, label: evoPeriodLabel(p.start, evoPeriod) }));
-    renderLineChart(chart, items, { color: primary.color, formatValue: (v) => primary.format(v) });
+    const serie = (m) => ({ label: m.label, color: m.color, format: m.format, values: chrono.map((p) => m.compute(p.items)) });
+    renderComboChart(chart, {
+      labels: chrono.map((p) => evoPeriodLabel(p.start, evoPeriod)),
+      bars: serie(primary),
+      line: secondary ? serie(secondary) : null,
+    });
   }
-  if (chartHint) chartHint.textContent = primary ? t("{metric} par {period}", { metric: primary.label, period: EVO_PERIOD_LABELS[evoPeriod] }) : "";
+  if (chartHint) {
+    chartHint.textContent = primary
+      ? (secondary
+        ? t("Barres : {a} · Ligne : {b}", { a: primary.label, b: secondary.label })
+        : t("{metric} par {period}", { metric: primary.label, period: EVO_PERIOD_LABELS[evoPeriod] }))
+      : "";
+  }
 
   const thead = table.querySelector("thead");
   const tbody = table.querySelector("tbody");
@@ -353,6 +364,16 @@ export function renderEvolution() {
     const sportLabel = evoSport !== "all" ? ` · ${ACTIVITY_NAMES[Number(evoSport)] || t("sport filtré")}` : "";
     hint.textContent = filtered.length ? `${t(filtered.length > 1 ? "{n} séances analysées" : "{n} séance analysée", { n: filtered.length })}${sportLabel}` : "";
   }
+  document.dispatchEvent(new CustomEvent("evolution:rendered"));
+}
+
+// Série hebdomadaire d'une métrique (cartes « Est-ce que je progresse ? ») :
+// `count` dernières semaines, de la plus ancienne à la plus récente ; null
+// tant que l'historique n'est pas chargé.
+export function weeklySeries(key, count = 10) {
+  const m = EVO_METRICS[key];
+  if (!m || !evolutionWorkouts) return null;
+  return buildEvoPeriods(getEvoFilteredWorkouts(), "week", count).map((p) => ({ start: p.start, value: m.compute(p.items) }));
 }
 
 export async function loadEvolutionData() {

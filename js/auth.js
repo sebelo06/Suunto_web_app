@@ -3,7 +3,6 @@ import { api } from "./api.js";
 import { API_BASE } from "./config.js";
 import { t } from "./i18n.js";
 import { loadWorkouts } from "./workouts.js";
-import { loadVolume } from "./volume.js";
 import { loadAcwr } from "./acwr.js";
 import { loadHrDistribution } from "./hr-distribution.js";
 import { loadWellness } from "./wellness.js";
@@ -25,7 +24,6 @@ export function showDashboard() {
   resetHistory();
   document.getElementById("tab-tracking")?.classList.add("enter");
   loadWorkouts();
-  loadVolume();
   loadAcwr();
   loadHrDistribution();
   loadWellness();

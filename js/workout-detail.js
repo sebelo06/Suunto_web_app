@@ -3,13 +3,16 @@ import { state } from "./state.js";
 import { api } from "./api.js";
 import { icon, ACTIVITY_ICONS, ACTIVITY_NAMES } from "./icons.js";
 import { escapeHtml } from "./dom.js";
-import { formatDuration, formatDistance, formatPace } from "./format.js";
+import { formatDuration, formatPace } from "./format.js";
 import { decodePolyline, buildRouteMap } from "./map.js";
 import { renderHrChart } from "./charts.js";
 import { buildSpeedSamples, computeDecoupling, renderDecouplingCard } from "./decoupling.js";
 import { computeSplits, renderSplitsCard } from "./splits.js";
 import { setDashGreeting, resetDashGreeting } from "./dash-greeting.js";
-import { t, getLocale } from "./i18n.js";
+import { buildGpx } from "./route-editor.js";
+import { t, fmt, getLocale } from "./i18n.js";
+
+const fmtKm = (m) => fmt(m / 1000, m >= 100000 ? 0 : 1);
 import {
   DEFAULT_HR_ZONE_THRESHOLDS,
   readHrZoneThresholds,
@@ -177,49 +180,75 @@ export async function renderWorkoutDetailInto(container, username, key, onClose)
     const trimpMethodLabel = { samples: t("d'après la FC seconde/seconde"), zones: t("d'après les zones de la montre"), estimated: t("estimé depuis la FC moyenne") }[trimp.method] || "";
 
     const points = w.polyline ? decodePolyline(w.polyline) : [];
+    const start = new Date(w.startTime);
+    const name = ACTIVITY_NAMES[w.activityId] || t("Séance");
     setDashGreeting(
-      ACTIVITY_NAMES[w.activityId] || t("Séance"),
-      new Date(w.startTime).toLocaleDateString(getLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+      name,
+      `${start.toLocaleDateString(getLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${start.toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" })}`
     );
 
+    // Mise en page de la maquette : barre d'actions, bande de chiffres clés,
+    // carte + colonne (zones, endurance), puis courbe de FC et tours.
+    const kpi = (label, value, unit = "") =>
+      `<div class="sd-kpi"><dt>${label}</dt><dd>${value}${unit ? ` <span class="unit">${unit}</span>` : ""}</dd></div>`;
+    const pace = formatPace(w.totalDistance, w.totalTime);
     container.innerHTML = `
-      <div class="detail-header">
-        <button class="close-detail-btn">${icon("chevronLeft", 15)}${t("Retour aux séances")}</button>
-        <div class="workout-row-main">
-          <div class="activity-icon">${icon(ACTIVITY_ICONS[w.activityId] || "mountain", 19)}</div>
-          <div>
-            <div class="workout-activity">${ACTIVITY_NAMES[w.activityId] || t("Séance")}</div>
-            <div class="workout-date">${new Date(w.startTime).toLocaleDateString(getLocale(), { day: "2-digit", month: "long", year: "numeric" })}</div>
+      <div class="sd-top">
+        <button type="button" class="close-detail-btn sd-back">${icon("chevronLeft", 18)}${t("Journal")}</button>
+        <div class="sd-actions">
+          ${points.length ? `<button type="button" class="sd-btn" id="sd-gpx">${t("Exporter GPX")}</button>` : ""}
+        </div>
+      </div>
+      <dl class="sd-kpis">
+        ${kpi(t("Distance"), w.totalDistance ? fmtKm(w.totalDistance) : "—", w.totalDistance ? "km" : "")}
+        ${kpi(t("Durée"), formatDuration(w.totalTime || 0))}
+        ${kpi(t("Allure moy."), pace === "—" ? "—" : pace.replace(" /km", ""), pace === "—" ? "" : "/km")}
+        ${kpi(t("FC moy."), w.hrdata?.workoutAvgHR ?? "—", w.hrdata?.workoutAvgHR ? "bpm" : "")}
+        ${kpi(t("Dénivelé"), w.totalAscent != null ? Math.round(w.totalAscent) : "—", w.totalAscent != null ? "m D+" : "")}
+        ${kpi(t("Charge"), trimp.value > 0 ? Math.round(trimp.value) : "—", trimp.value > 0 ? "TRIMP" : "")}
+      </dl>
+      <div class="sd-main">
+        ${points.length ? `<figure class="sd-map"><div class="route-map" id="${mapId}"></div></figure>` : ""}
+        <div class="sd-side">
+          <div class="td-card sd-card" id="hr-zones-container">${buildHrZonesHtml(w)}</div>
+          <div class="td-card sd-card" id="decoupling-container" hidden></div>
+          <div class="td-card sd-card sd-more">
+            <dl class="sd-extra">
+              ${kpi(t("FC max"), w.hrdata?.workoutMaxHR ?? "—", w.hrdata?.workoutMaxHR ? "bpm" : "")}
+              ${kpi(t("Cadence moy."), w.cadence?.avg != null ? Math.round(w.cadence.avg) : "—")}
+              ${kpi(t("Cadence max"), w.cadence?.max != null ? Math.round(w.cadence.max) : "—")}
+            </dl>
+            ${trimpMethodLabel ? `<p class="td-note">${t("Charge : TRIMP d'Edwards")} ${trimpMethodLabel}.</p>` : ""}
           </div>
         </div>
       </div>
-      ${points.length ? `<div class="route-map" id="${mapId}"></div>` : ""}
-      <div class="detail-stats">
-        <div class="detail-stat"><div class="value">${formatDistance(w.totalDistance)}</div><div class="label">${t("Distance")}</div></div>
-        <div class="detail-stat"><div class="value">${formatDuration(w.totalTime || 0)}</div><div class="label">${t("Durée")}</div></div>
-        <div class="detail-stat"><div class="value">${formatPace(w.totalDistance, w.totalTime)}</div><div class="label">${t("Allure moyenne")}</div></div>
-        <div class="detail-stat"><div class="value">${w.hrdata?.workoutAvgHR ?? "—"}</div><div class="label">${t("FC moyenne")}</div></div>
-        <div class="detail-stat"><div class="value">${w.hrdata?.workoutMaxHR ?? "—"}</div><div class="label">${t("FC max")}</div></div>
-        <div class="detail-stat"><div class="value">${w.totalAscent != null ? Math.round(w.totalAscent) + " m" : "—"}</div><div class="label">${t("Dénivelé +")}</div></div>
-        <div class="detail-stat"><div class="value">${w.cadence?.avg != null ? Math.round(w.cadence.avg) : "—"}</div><div class="label">${t("Cadence moy.")}</div></div>
-        <div class="detail-stat"><div class="value">${w.cadence?.max != null ? Math.round(w.cadence.max) : "—"}</div><div class="label">${t("Cadence max")}</div></div>
-        <div class="detail-stat"${trimpMethodLabel ? ` title="${t("TRIMP d'Edwards")} ${trimpMethodLabel}"` : ""}><div class="value">${trimp.value > 0 ? Math.round(trimp.value) : "—"}</div><div class="label">${t("Charge (TRIMP)")}</div></div>
-      </div>
       ${hrSamples.length >= 2 ? `
-      <div class="hr-zones" id="hr-chart-section">
-        <div class="hr-zones-header">
-          <div class="hr-zones-label">${t("Fréquence cardiaque")}</div>
-          <div class="hr-chart-meta">${t("moy")} ${w.hrdata?.workoutAvgHR ?? "—"} · ${t("max")} ${w.hrdata?.workoutMaxHR ?? "—"} bpm</div>
+      <section class="td-card sd-card" id="hr-chart-section">
+        <div class="td-head">
+          <h3 class="td-label">${t("Fréquence cardiaque")}</h3>
+          <span class="td-note">${t("moy")} ${w.hrdata?.workoutAvgHR ?? "—"} · ${t("max")} ${w.hrdata?.workoutMaxHR ?? "—"} bpm</span>
         </div>
         <div id="hr-chart"></div>
-      </div>` : ""}
-      <div id="splits-container"></div>
-      <div id="decoupling-container"></div>
-      <div id="hr-zones-container">${buildHrZonesHtml(w)}</div>
+      </section>` : ""}
+      <div class="td-card sd-card" id="splits-container"></div>
     `;
 
+    container.querySelector("#sd-gpx")?.addEventListener("click", () => {
+      const gpx = buildGpx(points.map(([lat, lng]) => ({ lat, lng })), `${name} ${start.toLocaleDateString(getLocale())}`);
+      const url = URL.createObjectURL(new Blob([gpx], { type: "application/gpx+xml" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${name}-${start.toISOString().slice(0, 10)}.gpx`.replace(/[^\w.\-À-ÿ]+/g, "_");
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
     renderSplitsCard(container.querySelector("#splits-container"), computeSplits(workoutData?.locations || [], hrSamples, w.totalDistance), { activityId: w.activityId });
-    if (decoupling) renderDecouplingCard(container.querySelector("#decoupling-container"), decoupling);
+    if (decoupling) {
+      const dc = container.querySelector("#decoupling-container");
+      dc.hidden = false;
+      renderDecouplingCard(dc, decoupling);
+    }
     if (points.length) buildRouteMap(mapId, points);
     if (hrSamples.length >= 2) {
       const hrColor = getComputedStyle(document.documentElement).getPropertyValue("--signal").trim() || "#e5484d";

@@ -187,9 +187,10 @@ src/
 
 index.html             Squelette de la page (charge css/styles.css et js/main.js)
 css/styles.css         Tous les styles
-js/                    Un module par responsabilité (api, auth, workouts,
-                       wellness, evolution, route-editor, overview-map, map,
-                       theme, charts, icons, format, config, state, dom)
+js/                    Un module par responsabilité (api, auth, tabs, today,
+                       week-summary, progression, workouts, wellness,
+                       evolution, route-editor, passages, map, theme, charts,
+                       icons, format, config, state, dom)
 ```
 
 En desktop, `electron/server.js` écoute sur le port 3000 (imposé par l'URI de

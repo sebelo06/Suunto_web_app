@@ -1,42 +1,25 @@
 // js/wellness.js
+//
+// Données 24/7 (sommeil, récupération) : alimentent la forme du jour
+// (readiness.js) et la carte « Sommeil · 7 nuits » d'Aujourd'hui (today.js).
 import { api } from "./api.js";
-import { renderLineChart } from "./charts.js";
 import { updateReadinessWellness } from "./readiness.js";
-import { updateKpiData } from "./kpi.js";
-import { t, getLocale } from "./i18n.js";
-
-// Même principe que renderTrendChart, pour la durée de sommeil des
-// dernières nuits (triées du plus ancien au plus récent).
-function renderSleepTrend(nights) {
-  const trendCard = document.getElementById("trend-sleep-card");
-  const trendHint = document.getElementById("trend-sleep-hint");
-  const recent = nights.slice(0, 8).reverse();
-  const items = recent.map((n) => ({
-    value: (n.entryData?.duration || 0) / 3600,
-    label: new Date(n.entryData?.bedtimeStart || n.timestamp).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" }),
-  }));
-  const sleepColor = getComputedStyle(document.documentElement).getPropertyValue("--route").trim() || "#4fd1c0";
-  renderLineChart(trendCard, items, { color: sleepColor, formatValue: (v) => `${v.toFixed(1)} h` });
-  if (trendHint) trendHint.textContent = items.length ? t("Heures dormies des 8 dernières nuits") : "";
-}
+import { renderSleepCard } from "./today.js";
 
 export async function loadWellness() {
   try {
-    // Fenêtre de 2 jours : suffit pour le cumul « aujourd'hui », même autour de minuit.
-    const activitySince = Date.now() - 2 * 86400000;
-    const [sleep, recovery, activity] = await Promise.all([
+    const [sleep, recovery] = await Promise.all([
       api("/api/wellness/sleep").catch(() => []),
       api("/api/wellness/recovery").catch(() => []),
-      api(`/api/wellness/activity?since=${activitySince}`).catch(() => null),
     ]);
 
     // Les entrées de sommeil "réelles" (pas les siestes) triées par
-    // heure de coucher, on prend la plus récente.
+    // heure de coucher, de la plus récente à la plus ancienne.
     const nights = (sleep || [])
       .filter((entry) => !entry.entryData?.isNap)
       .sort((a, b) => new Date(b.entryData?.bedtimeStart || b.timestamp) - new Date(a.entryData?.bedtimeStart || a.timestamp));
     const lastNight = nights[0]?.entryData;
-    renderSleepTrend(nights);
+    renderSleepCard(nights.map((n) => n.entryData));
 
     // La récupération est envoyée par intervalles de 30 min : on
     // prend la mesure la plus récente.
@@ -45,14 +28,22 @@ export async function loadWellness() {
     );
     const lastRecovery = recoveryEntries[0]?.entryData;
 
+    // VFC de référence : moyenne des 7 nuits précédant la dernière, pour
+    // afficher l'écart du jour (+4, −6…) plutôt qu'un chiffre isolé.
+    const prevHrv = nights.slice(1, 8).map((n) => n.entryData?.avgHrv).filter((v) => Number.isFinite(v) && v > 0);
+    const hrvBase = prevHrv.length >= 3 ? prevHrv.reduce((a, b) => a + b, 0) / prevHrv.length : null;
+
     updateReadinessWellness({
       recovery: lastRecovery?.balance ?? null,
       sleepDuration: lastNight?.duration ?? null,
       sleepQuality: lastNight?.quality ?? null,
+      hrv: Number.isFinite(lastNight?.avgHrv) && lastNight.avgHrv > 0 ? lastNight.avgHrv : null,
+      hrvBase,
+      restHr: Number.isFinite(lastNight?.hrMin) && lastNight.hrMin > 0 ? lastNight.hrMin : null,
     });
-
-    updateKpiData({ recovery: lastRecovery ?? null, sleepNight: lastNight ?? null, activity: Array.isArray(activity) ? activity : null });
   } catch (err) {
-    updateKpiData({ error: err.message });
+    // La forme du jour se calcule alors sur la seule charge d'entraînement.
+    renderSleepCard(null, err.message);
+    updateReadinessWellness();
   }
 }

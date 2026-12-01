@@ -15,11 +15,15 @@ import { buildDailyLoad, computeAcwr, acwrTrend, ACWR_CHRONIC_DAYS } from "./tra
 import { infoPop, wireInfoPops } from "./info-pop.js";
 import { t, fmt, getLocale } from "./i18n.js";
 
-const ACWR_INFO = infoPop(
-  t("ACWR — charge aiguë / chronique"),
-  `<p>${t("Rapport entre ta charge des <b>7 derniers jours</b> et ta charge moyenne des <b>4 dernières semaines</b>.")}</p>` +
-  `<p>${t("<b>0,8 à 1,3</b> : progression maîtrisée. <b>Au-delà de 1,5</b> : montée de charge trop rapide, risque de blessure accru.")}</p>`
-);
+// Fonction (et non constante) : chaque carte qui l'affiche (ici et sur
+// l'écran Aujourd'hui) reçoit son propre couple bouton/panneau, aux id uniques.
+export function acwrInfo() {
+  return infoPop(
+    t("ACWR — charge aiguë / chronique"),
+    `<p>${t("Rapport entre ta charge des <b>7 derniers jours</b> et ta charge moyenne des <b>4 dernières semaines</b>.")}</p>` +
+    `<p>${t("<b>0,8 à 1,3</b> : progression maîtrisée. <b>Au-delà de 1,5</b> : montée de charge trop rapide, risque de blessure accru.")}</p>`
+  );
+}
 
 const HISTORY_PAGE = 40;   // taille de page du fetch dédié
 const MAX_PAGES = 6;       // garde-fou : ≤ 240 séances
@@ -82,7 +86,7 @@ export function renderAcwrCard(card, workouts) {
       <span class="tile-icon">${icon("activity", 18)}</span>
       <span class="acwr-title">${t("Charge & risque")}</span>
       <span class="acwr-sub-range">${t("{n} j d'historique", { n: totalDays })}</span>
-      ${ACWR_INFO}
+      ${acwrInfo()}
     </div>
     <div class="acwr-main">
       <div class="acwr-figure">

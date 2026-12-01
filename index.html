@@ -26,6 +26,10 @@
 <!-- URL du backend ; édite cette valeur pour déployer le frontend ailleurs
      qu'en local (voir js/config.js). -->
 <meta name="api-base" content="http://localhost:3000" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<!-- Polices de la maquette ; hors ligne, repli sur les polices système (voir --sans / --display). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-hotline@0.4.0/dist/leaflet.hotline.min.js"></script>
@@ -84,17 +88,18 @@
 
         <nav class="sidebar" id="sidebar">
           <div class="sidebar-logo-row">
-            <span class="sidebar-logo-mark">S</span>
-            <span class="sidebar-brand">SUUNTO</span>
+            <svg class="sidebar-logo" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="var(--signal)" stroke-width="2.5"/><path d="M8 16l4-6 3 4 2-3 3 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="sidebar-brand">Suivi Suunto</span>
           </div>
-          <div class="nav-label">Navigation</div>
           <div class="tab-nav" id="tab-nav" role="tablist" aria-label="Sections du tableau de bord">
-            <button class="tab-btn active" id="tabbtn-tracking" role="tab" aria-selected="true" aria-controls="tab-tracking" data-tab="tracking" title="Suivi des séances"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="14"/></svg><span class="tab-label">Suivi des séances</span></button>
-            <button class="tab-btn" id="tabbtn-sessions" role="tab" aria-selected="false" aria-controls="tab-sessions" data-tab="sessions" title="Dernières séances"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span class="tab-label">Dernières séances</span></button>
-            <button class="tab-btn" id="tabbtn-evolution" role="tab" aria-selected="false" aria-controls="tab-evolution" data-tab="evolution" title="Évolution"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="14 6 21 6 21 13"/></svg><span class="tab-label">Évolution</span></button>
-            <button class="tab-btn" id="tabbtn-itinerary" role="tab" aria-selected="false" aria-controls="tab-itinerary" data-tab="itinerary" title="Itinéraire"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span class="tab-label">Itinéraire</span></button>
-            <button class="tab-btn" id="tabbtn-overview" role="tab" aria-selected="false" aria-controls="tab-overview" data-tab="overview" title="Carte globale"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg><span class="tab-label">Carte globale</span></button>
-            <button class="tab-btn" id="tabbtn-planner" role="tab" aria-selected="false" aria-controls="tab-planner" data-tab="planner" title="Planifier"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg><span class="tab-label">Planifier</span></button>
+            <button class="tab-btn active" id="tabbtn-tracking" role="tab" aria-selected="true" aria-controls="tab-tracking" data-tab="tracking" title="Aujourd'hui"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span class="tab-label">Aujourd'hui</span></button>
+            <button class="tab-btn" id="tabbtn-sessions" role="tab" aria-selected="false" aria-controls="tab-sessions" data-tab="sessions" title="Journal"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="tab-label">Journal</span></button>
+            <button class="tab-btn" id="tabbtn-evolution" role="tab" aria-selected="false" aria-controls="tab-evolution" data-tab="evolution" title="Progression"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 16l4-5 4 3 5-7"/></svg><span class="tab-label">Progression</span></button>
+            <button class="tab-btn" id="tabbtn-itinerary" role="tab" aria-selected="false" aria-controls="tab-itinerary" data-tab="itinerary" title="Itinéraires"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span class="tab-label">Itinéraires</span></button>
+          </div>
+          <div class="sync-box" id="sync-box" hidden>
+            <span class="sync-state"><span class="sync-dot" aria-hidden="true"></span>Synchronisé</span>
+            <span class="sync-time" id="sync-time"></span>
           </div>
           <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Réduire le menu" aria-pressed="false">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -108,6 +113,7 @@
             <div class="dash-greeting">
               <div class="eyebrow" id="dash-date"></div>
               <h1 id="dash-greeting-title">Bon retour</h1>
+              <p class="dash-subtitle" id="dash-subtitle" hidden></p>
             </div>
             <div class="topbar-actions">
               <div class="theme-switch lang-switch" role="group" aria-label="Langue">
@@ -125,96 +131,118 @@
                   <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
                 </button>
               </div>
+              <button type="button" class="plan-cta" id="plan-cta">+ Planifier une séance</button>
               <button id="logout-btn">Déconnexion</button>
             </div>
           </header>
 
           <div id="tab-evolution" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-evolution" tabindex="0" style="display:none;">
 
-            <div class="block-head"><h2>Évolution</h2><span class="section-hint" id="evo-hint"></span></div>
+            <div class="td-page">
 
-            <div class="evo-toolbar">
-              <div class="evo-period-switch" id="evo-period-switch" role="group" aria-label="Granularité">
-                <button type="button" class="evo-period-btn" data-period="week" aria-pressed="false">Semaine</button>
-                <button type="button" class="evo-period-btn" data-period="month" aria-pressed="false">Mois</button>
-                <button type="button" class="evo-period-btn" data-period="year" aria-pressed="false">Année</button>
+              <div class="pg-toolbar">
+                <div class="evo-sport-switch" id="evo-sport-switch" role="group" aria-label="Sport"></div>
+                <div class="seg" id="evo-period-switch" role="group" aria-label="Période">
+                  <button type="button" class="evo-period-btn" data-period="week" aria-pressed="false">Semaine</button>
+                  <button type="button" class="evo-period-btn" data-period="month" aria-pressed="false">Mois</button>
+                  <button type="button" class="evo-period-btn" data-period="year" aria-pressed="false">Année</button>
+                </div>
               </div>
-              <div class="evo-sport-switch" id="evo-sport-switch"></div>
-              <div class="evo-metric-picker" id="evo-metric-picker"></div>
-            </div>
 
-            <div class="card evo-chart-card">
-              <div class="trend-card-title">Tendance<span class="section-hint" id="evo-chart-hint"></span></div>
-              <div id="evo-chart"><div class="skeleton" style="height:150px;"></div></div>
-            </div>
+              <!-- 1. Combien je m'entraîne ? -->
+              <section class="pg-section" aria-labelledby="pg-q1">
+                <h2 class="pg-question" id="pg-q1"><span>1.</span> Combien je m'entraîne ?</h2>
+                <div class="pg-tiles" id="pg-volume">
+                  <div class="skeleton" style="height:96px;"></div><div class="skeleton" style="height:96px;"></div><div class="skeleton" style="height:96px;"></div><div class="skeleton" style="height:96px;"></div>
+                </div>
+                <article class="td-card pg-chart-card">
+                  <div class="td-head">
+                    <div class="evo-metric-picker" id="evo-metric-picker" role="group" aria-label="Métriques affichées"></div>
+                    <span class="td-note" id="evo-chart-hint"></span>
+                  </div>
+                  <div id="evo-chart"><div class="skeleton" style="height:200px;"></div></div>
+                  <details class="pg-table-details">
+                    <summary>Détail par période <span class="td-note" id="evo-hint"></span></summary>
+                    <div class="pg-table-scroll">
+                      <table class="evo-table" id="evo-table">
+                        <thead></thead>
+                        <tbody><tr><td style="padding:16px;">Chargement…</td></tr></tbody>
+                      </table>
+                    </div>
+                  </details>
+                </article>
+                <article class="td-card">
+                  <div class="td-head" style="margin-bottom:14px;"><h3 class="td-label">Régularité</h3><span class="td-note" id="heatmap-hint"></span></div>
+                  <div id="calendar-heatmap"><div class="skeleton" style="height:90px;"></div></div>
+                </article>
+              </section>
 
-            <div class="card" style="padding:0; overflow-x:auto;">
-              <table class="evo-table" id="evo-table">
-                <thead></thead>
-                <tbody><tr><td style="padding:16px;">Chargement…</td></tr></tbody>
-              </table>
+              <!-- 2. À quelle intensité ? -->
+              <section class="pg-section" aria-labelledby="pg-q2">
+                <h2 class="pg-question" id="pg-q2"><span>2.</span> À quelle intensité ?</h2>
+                <div class="td-grid pg-grid-two">
+                  <div class="card hr-week-card" id="hr-week-card"><div class="skeleton" style="height:170px;"></div></div>
+                  <div class="card acwr-card" id="acwr-card"><div class="skeleton" style="height:170px;"></div></div>
+                </div>
+              </section>
+
+              <!-- 3. Est-ce que je progresse ? -->
+              <section class="pg-section" aria-labelledby="pg-q3">
+                <h2 class="pg-question" id="pg-q3"><span>3.</span> Est-ce que je progresse ?</h2>
+                <div class="td-grid td-grid-three">
+                  <article class="td-card pg-trend" id="pg-trend-ef"><div class="skeleton" style="height:150px;"></div></article>
+                  <article class="td-card pg-trend" id="pg-trend-vo2"><div class="skeleton" style="height:150px;"></div></article>
+                  <article class="td-card pg-trend">
+                    <div class="td-head" style="margin-bottom:14px;"><h3 class="td-label">Prédiction de course</h3></div>
+                    <div id="predict-card"><div class="skeleton" style="height:70px;"></div></div>
+                    <p class="td-note" id="predict-hint"></p>
+                  </article>
+                </div>
+              </section>
+
             </div>
 
           </div>
 
           <div id="tab-tracking" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-tracking" tabindex="0">
 
-            <div class="tracking-flat">
+            <div class="td-page">
 
-              <!-- Indicateurs : grille configurable + bouton d'ajout, en haut de page -->
-              <div class="stat-grid wellness-grid" id="wellness-tiles">
-                <div class="skeleton-tiles"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+              <!-- 1. Forme du jour + semaine en cours -->
+              <div class="td-grid td-grid-hero">
+                <section class="td-card readiness-card" id="readiness-card" aria-label="Forme du jour">
+                  <div class="skeleton" style="height:152px;"></div>
+                </section>
+                <section class="td-card week-card" id="week-card" aria-label="Cette semaine">
+                  <div class="skeleton" style="height:152px;"></div>
+                </section>
               </div>
 
-              <!-- Forme du jour -->
-              <div class="card readiness-card" id="readiness-card">
-                <div class="skeleton" style="height:118px;"></div>
+              <!-- 2. Charge, dernière séance, sommeil -->
+              <div class="td-grid td-grid-three">
+                <section class="td-card td-acwr" id="today-acwr" aria-label="Charge aiguë / chronique">
+                  <div class="skeleton" style="height:190px;"></div>
+                </section>
+                <section class="td-card td-last" id="last-workout-card" aria-label="Dernière séance">
+                  <div class="skeleton" style="height:190px;"></div>
+                </section>
+                <section class="td-card td-sleep" id="today-sleep" aria-label="Sommeil">
+                  <div class="skeleton" style="height:190px;"></div>
+                </section>
               </div>
 
-              <!-- Charge d'entraînement -->
-              <div class="load-grid">
-                <div class="card volume-card" id="volume-card">
-                  <div class="skeleton" style="height:150px;"></div>
+              <!-- 3. Journal récent -->
+              <section class="td-card td-journal" aria-labelledby="recent-journal-title">
+                <div class="td-head td-journal-head">
+                  <h2 class="td-label" id="recent-journal-title">Journal récent</h2>
+                  <button type="button" class="link-btn" id="recent-journal-all">Tout voir</button>
                 </div>
-                <div class="card acwr-card" id="acwr-card">
-                  <div class="skeleton" style="height:150px;"></div>
+                <div class="td-journal-scroll">
+                  <ul class="td-journal-list" id="recent-journal">
+                    <li><div class="skeleton-rows"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></li>
+                  </ul>
                 </div>
-                <div class="card hr-week-card" id="hr-week-card">
-                  <div class="skeleton" style="height:170px;"></div>
-                </div>
-              </div>
-
-              <!-- Analyse -->
-              <div class="tracking-analysis">
-                <div class="tracking-col tracking-col-main">
-                  <div class="card">
-                    <div class="trend-card-title">Distance<span class="section-hint" id="trend-hint"></span></div>
-                    <div id="trend-card">
-                      <div class="skeleton" style="height:150px;"></div>
-                    </div>
-                  </div>
-                  <div class="card">
-                    <div class="trend-card-title">Régularité<span class="section-hint" id="heatmap-hint"></span></div>
-                    <div id="calendar-heatmap">
-                      <div class="skeleton" style="height:90px;"></div>
-                    </div>
-                  </div>
-                </div>
-                <div class="tracking-col tracking-col-side">
-                  <div class="card">
-                    <div class="trend-card-title">Sommeil<span class="section-hint" id="trend-sleep-hint"></span></div>
-                    <div id="trend-sleep-card">
-                      <div class="skeleton" style="height:150px;"></div>
-                    </div>
-                  </div>
-                  <div class="card">
-                    <div class="trend-card-title">Prédiction de course<span class="section-hint" id="predict-hint"></span></div>
-                    <div id="predict-card">
-                      <div class="skeleton" style="height:70px;"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </section>
 
             </div>
 
@@ -224,10 +252,11 @@
 
             <!-- Liste des dernières séances -->
             <div id="tracking-list-view">
-              <div class="block-head"><h2>Dernières séances</h2><span class="section-hint">Tes sorties les plus récentes</span></div>
-              <div class="tracking-sessions">
-                <div class="workout-grid" id="workout-list">
-                  <div class="skeleton-rows"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+              <div class="tracking-sessions td-card td-journal">
+                <div class="td-journal-scroll">
+                  <ul class="td-journal-list" id="workout-list">
+                    <li><div class="skeleton-rows"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></li>
+                  </ul>
                 </div>
                 <div class="load-more-row">
                   <button id="workout-load-more" class="load-more-btn" style="display:none;">Charger plus de séances</button>
@@ -237,46 +266,77 @@
 
             <!-- Vue détail plein cadre d'une séance -->
             <div id="tracking-detail-view" style="display:none;">
-              <div class="card" id="workout-detail-page"></div>
+              <div class="sd-page" id="workout-detail-page"></div>
             </div>
 
           </div>
 
           <div id="tab-itinerary" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-itinerary" tabindex="0" style="display:none;">
 
-            <div class="block-head"><h2>Créer un itinéraire</h2><span class="section-hint">Clique sur la carte pour tracer, puis exporte en GPX</span></div>
-            <div class="card" style="padding:0;">
-              <p class="editor-hint editor-hint-top">Clique sur la carte pour placer des points. Le tracé suit automatiquement les chemins selon le sport choisi. L'altitude et le dénivelé sont calculés en même temps que l'alignement.</p>
-              <div class="editor-toolbar editor-toolbar-top">
-                <select id="editor-activity" aria-label="Sport">
-                  <option value="hiking">Randonnée</option>
-                  <option value="walking">Marche</option>
-                  <option value="running">Trail / course</option>
-                  <option value="cycling-road">Vélo route</option>
-                  <option value="cycling-mountain">VTT</option>
-                </select>
-                <button id="editor-undo" disabled>Annuler le dernier point</button>
-                <button id="editor-clear" disabled>Effacer tout</button>
-                <button id="editor-snap" disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg>Aligner sur les chemins</button>
+            <div class="td-page">
+
+              <div class="it-toolbar">
+                <label class="it-passages">
+                  <input type="checkbox" id="passages-toggle" />
+                  <span id="passages-label">Afficher mes passages</span>
+                </label>
+                <span class="td-note" id="passages-status" role="status"></span>
               </div>
-              <div class="editor-map" id="editor-map"></div>
-              <p class="editor-hint" id="editor-snap-status" style="display:none;"></p>
-              <div class="route-stats" id="route-stats" hidden>
-                <div class="stat-grid route-stat-grid" id="route-stat-tiles"></div>
-                <figure class="route-elevation" id="route-elevation">
-                  <figcaption class="route-elevation-head">
-                    <span>Profil altimétrique</span>
-                    <span class="route-elevation-range" id="route-elevation-range"></span>
+
+              <div class="it-layout">
+
+                <!-- Carte + outils posés dessus -->
+                <figure class="it-map-wrap">
+                  <div class="editor-map it-map" id="editor-map"></div>
+                  <div class="it-map-tools" role="toolbar" aria-label="Édition du tracé">
+                    <button type="button" class="it-tool" id="editor-undo" disabled>
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+                      Annuler le point
+                    </button>
+                    <button type="button" class="it-tool" id="editor-clear" disabled>Tout effacer</button>
+                    <button type="button" class="it-tool" id="editor-snap" disabled>Suivre les chemins</button>
+                  </div>
+                  <figcaption class="it-legend">
+                    <span><span class="it-swatch it-swatch-route"></span>Nouveau parcours</span>
+                    <span class="it-legend-passages" hidden><span class="it-swatch it-swatch-passages"></span>Plus c'est lumineux, plus tu y passes</span>
                   </figcaption>
-                  <div class="route-elevation-plot" id="route-elevation-plot"></div>
+                  <p class="it-snap-status" id="editor-snap-status" style="display:none;"></p>
                 </figure>
-              </div>
-              <div class="editor-export">
-                <input type="text" id="route-name" placeholder="Nom de l'itinéraire" value="Mon itinéraire" />
-                <button id="editor-download" class="primary-outline" disabled>
-                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  Télécharger en GPX
-                </button>
+
+                <!-- Panneau : réglages, statistiques, export -->
+                <aside class="it-panel" aria-label="Parcours en cours">
+                  <section class="td-card it-card">
+                    <label class="it-field">Nom du parcours
+                      <input type="text" id="route-name" value="Mon itinéraire" />
+                    </label>
+                    <label class="it-field">Sport
+                      <select id="editor-activity">
+                        <option value="hiking">Randonnée</option>
+                        <option value="walking">Marche</option>
+                        <option value="running">Trail / course</option>
+                        <option value="cycling-road">Vélo route</option>
+                        <option value="cycling-mountain">VTT</option>
+                      </select>
+                    </label>
+                    <p class="td-note it-empty" id="route-empty">Pose au moins deux points sur la carte pour voir la distance, le dénivelé et le profil.</p>
+                    <div class="route-stats" id="route-stats" hidden>
+                      <div class="stat-grid route-stat-grid" id="route-stat-tiles"></div>
+                      <figure class="route-elevation" id="route-elevation">
+                        <figcaption class="route-elevation-head">
+                          <span>Profil altimétrique</span>
+                          <span class="route-elevation-range" id="route-elevation-range"></span>
+                        </figcaption>
+                        <div class="route-elevation-plot" id="route-elevation-plot"></div>
+                      </figure>
+                    </div>
+                  </section>
+
+                  <section class="td-card it-card">
+                    <button type="button" class="it-primary" id="editor-download" disabled>Télécharger le GPX</button>
+                    <p class="td-note">Importe le GPX dans l'app Suunto pour l'avoir en navigation sur ta montre.</p>
+                  </section>
+                </aside>
+
               </div>
             </div>
 
@@ -284,21 +344,7 @@
 
           <div id="tab-planner" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-planner" tabindex="0" style="display:none;">
 
-            <div class="block-head"><h2>Planifier une séance</h2><span class="section-hint">Construis une séance, vois son effet sur ta charge, envoie-la sur ta montre</span></div>
             <div id="planner-root"><div class="skeleton" style="height:240px;"></div></div>
-
-          </div>
-
-          <div id="tab-overview" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-overview" tabindex="0" style="display:none;">
-
-            <div class="block-head"><h2>Toutes mes sorties</h2><span class="section-hint">Superposition de tes dernières séances</span></div>
-            <div class="card" style="padding:0;">
-              <div class="editor-map" id="overview-map" style="cursor:default;"></div>
-              <div class="editor-toolbar">
-                <span class="editor-hint" id="overview-status" style="padding:0;">Charge tes dernières sorties pour les superposer sur une seule carte.</span>
-                <button id="overview-load" class="primary-outline">Charger mes séances</button>
-              </div>
-            </div>
 
           </div>
 

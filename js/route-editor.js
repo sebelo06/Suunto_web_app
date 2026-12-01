@@ -107,7 +107,7 @@ function refreshEditorUi() {
   if (editorPoints.length > 1) {
     editorPolyline = L.polyline(
       editorPoints.map((p) => [p.lat, p.lng]),
-      { color: "#7c3aed", weight: 3.5, dashArray: snappedRoute ? "6 6" : null, opacity: snappedRoute ? 0.5 : 1 }
+      { color: "#FF6A3D", weight: 3.5, dashArray: snappedRoute ? "6 6" : null, opacity: snappedRoute ? 0.5 : 1 }
     ).addTo(state.editorMap);
   }
   editorUndoBtn.disabled = editorPoints.length === 0;
@@ -119,7 +119,7 @@ function refreshEditorUi() {
 function addEditorPoint(lat, lng) {
   editorPoints.push({ lat, lng });
   const marker = L.circleMarker([lat, lng], {
-    radius: 5, color: "#7c3aed", fillColor: "#7c3aed", fillOpacity: 1,
+    radius: 6, color: "#FF6A3D", weight: 3, fillColor: "#FFFFFF", fillOpacity: 1,
   }).addTo(state.editorMap);
   editorMarkers.push(marker);
   clearSnappedRoute();
@@ -182,7 +182,7 @@ async function performSnap({ auto } = {}) {
     if (snappedPolyline) state.editorMap.removeLayer(snappedPolyline);
     snappedPolyline = L.polyline(
       snappedRoute.map((p) => [p.lat, p.lng]),
-      { color: "#f43f5e", weight: 4 }
+      { color: "#FF6A3D", weight: 4 }
     ).addTo(state.editorMap);
     if (!auto) state.editorMap.fitBounds(snappedPolyline.getBounds(), { padding: [24, 24] });
 
@@ -212,6 +212,8 @@ let elevationProfile = []; // [{ d(m), ele, lat, lng }] pour le survol synchroni
 
 function hideRouteStats() {
   if (routeStatsEl) routeStatsEl.hidden = true;
+  const empty = document.getElementById("route-empty");
+  if (empty) empty.hidden = false;
   clearElevationHover();
   elevationProfile = [];
 }
@@ -292,6 +294,8 @@ function renderRouteStats(stats, provider, points) {
   }
 
   routeStatsEl.hidden = false;
+  const empty = document.getElementById("route-empty");
+  if (empty) empty.hidden = true;
 }
 
 // Trace le profil en aire (SVG inline) et branche le survol synchronisé.
@@ -383,7 +387,7 @@ function highlightElevation(index) {
   // Marqueur synchronisé sur la carte.
   if (!elevMapMarker) {
     elevMapMarker = L.circleMarker([p.lat, p.lng], {
-      radius: 6, color: "#fff", weight: 2, fillColor: "#f43f5e", fillOpacity: 1,
+      radius: 6, color: "#fff", weight: 2, fillColor: "#FF6A3D", fillOpacity: 1,
       interactive: false, // ne pas intercepter les événements de survol de la carte
     }).addTo(state.editorMap);
   } else {
@@ -452,7 +456,7 @@ function densifyRoute(points, spacingMeters = 30, maxPoints = 400) {
   return dense;
 }
 
-function buildGpx(points, name) {
+export function buildGpx(points, name) {
   const trkpts = points
     .map((p) => {
       const eleTag = p.ele != null ? `\n        <ele>${p.ele.toFixed(1)}</ele>` : "";

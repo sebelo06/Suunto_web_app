@@ -112,6 +112,20 @@ export function renderLineChart(container, items, { color, formatValue }) {
     return;
   }
 
+  // Onglet masqué : largeur nulle. On dessine avec une largeur par défaut, puis
+  // on redessine dès que le conteneur devient visible (sinon le SVG, mis à
+  // l'échelle, aurait des étiquettes démesurées).
+  container._chartObserver?.disconnect();
+  if (!container.clientWidth && typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => {
+      if (!container.clientWidth) return;
+      ro.disconnect();
+      renderLineChart(container, items, { color, formatValue });
+    });
+    ro.observe(container);
+    container._chartObserver = ro;
+  }
+
   const width = Math.max(container.clientWidth || 320, 200);
   const height = 130;
   const padTop = 16, padBottom = 16, padRight = 10;
@@ -155,8 +169,18 @@ export function renderLineChart(container, items, { color, formatValue }) {
   // Au-delà d'une poignée de points, afficher toutes les étiquettes d'axe X les
   // rend illisibles : on n'en garde qu'une poignée régulièrement espacée (la
   // date exacte de chaque point reste lisible via l'infobulle du point).
-  const maxXLabels = 8;
+  // Le nombre d'étiquettes suit la largeur du tracé (~1 tous les 56 px) : sur
+  // une carte étroite, 8 dates côte à côte se chevauchent.
+  const maxXLabels = Math.max(2, Math.min(8, Math.floor((width - padLeft - padRight) / 56)));
   const labelEvery = Math.max(1, Math.ceil(items.length / maxXLabels));
+  const last = items.length - 1;
+  const shownX = new Set();
+  for (let i = 0; i <= last; i += labelEvery) shownX.add(i);
+  // La dernière date est toujours affichée ; si elle tombe trop près de la
+  // précédente, c'est la précédente qui cède sa place.
+  const prevShown = last - (last % labelEvery);
+  if (prevShown !== last && last - prevShown < labelEvery * 0.6) shownX.delete(prevShown);
+  shownX.add(last);
 
   container.innerHTML = `
     <svg class="trend-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${t("Tendance sur {n} points : de {from} ({fromLabel}) à {to} ({toLabel}), minimum {min}, maximum {max}", { n: items.length, from: formatValue(items[0].value), fromLabel: items[0].label, to: formatValue(items[items.length - 1].value), toLabel: items[items.length - 1].label, min: formatValue(min), max: formatValue(max) })}">
@@ -171,6 +195,62 @@ export function renderLineChart(container, items, { color, formatValue }) {
       <path d="${linePath}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
       ${dots}
     </svg>
-    <div class="trend-x-labels" style="padding-left:${padLeft}px; padding-right:${padRight}px;">${items.map((it, i) => `<span>${i % labelEvery === 0 || i === items.length - 1 ? it.label : ""}</span>`).join("")}</div>
+    <div class="trend-x-labels" style="padding-left:${padLeft}px; padding-right:${padRight}px;">${items.map((it, i) => `<span>${shownX.has(i) ? it.label : ""}</span>`).join("")}</div>
   `;
+}
+
+// Graphique de la maquette Progression : une métrique en barres (échelle
+// depuis 0) et, en option, une seconde en courbe (échelle propre, min → max).
+// `bars` / `line` : { label, color, format, values[] } — valeurs null = trou.
+// Dessin en coordonnées fixes (viewBox étiré) : les étiquettes restent en HTML
+// pour garder une taille de texte lisible quelle que soit la largeur.
+export function renderComboChart(container, { labels, bars, line = null }) {
+  if (!container) return;
+  const n = labels.length;
+  if (!n || bars.values.every((v) => v == null || v === 0)) {
+    container.innerHTML = `<div class="empty"><span class="empty-icon">${icon("trendingUp", 28)}</span>${t("Pas encore assez de données pour une tendance.")}</div>`;
+    return;
+  }
+  const W = 1000, H = 200, TOP = 12;
+  const slot = W / n;
+  const barW = Math.min(56, slot * 0.58);
+  const maxBar = Math.max(...bars.values.map((v) => v ?? 0), 1e-9);
+  const barY = (v) => H - (v / maxBar) * (H - TOP);
+  const last = n - 1;
+
+  const rects = bars.values.map((v, i) => {
+    if (!v) return "";
+    const x = i * slot + (slot - barW) / 2;
+    const y = barY(v);
+    const fill = i === last ? bars.color : "var(--chart-bar)";
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${(H - y).toFixed(1)}" rx="6" fill="${fill}"><title>${labels[i]} · ${bars.format(v)}</title></rect>`;
+  }).join("");
+
+  let linePath = "";
+  if (line) {
+    const vals = line.values.filter((v) => v != null);
+    if (vals.length >= 2) {
+      const lo = Math.min(...vals), hi = Math.max(...vals);
+      const pad = (hi - lo) * 0.15 || Math.abs(hi) * 0.05 || 1;
+      const ly = (v) => TOP + (1 - (v - (lo - pad)) / (hi - lo + 2 * pad)) * (H - TOP - 20);
+      const pts = line.values
+        .map((v, i) => (v == null ? null : `${(i * slot + slot / 2).toFixed(1)},${ly(v).toFixed(1)}`))
+        .filter(Boolean);
+      linePath = `<polyline points="${pts.join(" ")}" fill="none" stroke="${line.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    }
+  }
+
+  const describe = (s) => s.values.map((v, i) => `${labels[i]} ${v == null ? "—" : s.format(v)}`).join(", ");
+  container.innerHTML = `
+    <div class="combo-chart">
+      <div class="combo-scale"><span>${bars.format(maxBar)}</span>${line ? `<span style="color:${line.color}">${line.label}</span>` : ""}</div>
+      <svg class="combo-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+        aria-label="${bars.label} : ${describe(bars)}${line ? `. ${line.label} : ${describe(line)}` : ""}">
+        <line x1="0" y1="${H - 0.5}" x2="${W}" y2="${H - 0.5}" stroke="var(--panel-line-strong)" vector-effect="non-scaling-stroke"/>
+        <line x1="0" y1="${(H + TOP) / 2}" x2="${W}" y2="${(H + TOP) / 2}" stroke="var(--panel-line)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+        ${rects}
+        ${linePath}
+      </svg>
+      <div class="combo-labels" style="grid-template-columns: repeat(${n}, minmax(0, 1fr));">${labels.map((l) => `<span>${l}</span>`).join("")}</div>
+    </div>`;
 }

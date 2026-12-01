@@ -14,9 +14,5 @@ export const state = {
   editorInitialized: false,
   editorMapRecentered: false,
 
-  overviewMap: null,
-  overviewTileLayer: null,
-  overviewInitialized: false,
-
   lastKnownWorkoutPosition: null,
 };

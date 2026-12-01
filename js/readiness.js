@@ -15,6 +15,7 @@ import { formatDuration } from "./format.js";
 import { buildDailyLoad, computeAcwr } from "./training-load.js";
 import { infoPop, wireInfoPops } from "./info-pop.js";
 import { t } from "./i18n.js";
+import { setHomeHeadline } from "./dash-greeting.js";
 
 const READINESS_INFO = infoPop(
   t("Forme du jour"),
@@ -25,6 +26,11 @@ const READINESS_INFO = infoPop(
 let recoveryBalance = null; // 0..1
 let sleepDuration = null; // secondes
 let sleepQuality = null; // 0..1
+// Valeurs brutes affichées sous le score (dernière nuit) : VFC, sa moyenne
+// sur les nuits précédentes (pour l'écart), et FC minimale = FC de repos.
+let nightHrv = null; // ms
+let hrvBaseline = null; // ms
+let restingHr = null; // bpm
 let workouts = null;
 let lastSnapshot = null; // dernier score calculé, lu par l'onglet Planifier
 let wellnessReceived = false;
@@ -40,10 +46,13 @@ export function getReadinessSnapshot() {
   return lastSnapshot;
 }
 
-export function updateReadinessWellness({ recovery = null, sleepDuration: dur = null, sleepQuality: qual = null } = {}) {
+export function updateReadinessWellness({ recovery = null, sleepDuration: dur = null, sleepQuality: qual = null, hrv = null, hrvBase = null, restHr = null } = {}) {
   recoveryBalance = recovery;
   sleepDuration = dur;
   sleepQuality = qual;
+  nightHrv = hrv;
+  hrvBaseline = hrvBase;
+  restingHr = restHr;
   wellnessReceived = true;
   render();
 }
@@ -111,12 +120,18 @@ function recentEffort(list) {
   return { workout: latest, penalty, remainingH: Math.max(1, Math.ceil(windowH - hoursSince)), isToday };
 }
 
-function signalBar(label, score) {
-  if (score == null) {
-    return `<div class="signal"><div class="signal-top"><span>${label}</span><span class="signal-val">—</span></div><div class="signal-track"><div class="signal-fill" style="width:0"></div></div></div>`;
-  }
-  const s = Math.round(score);
-  return `<div class="signal"><div class="signal-top"><span>${label}</span><span class="signal-val">${s}</span></div><div class="signal-track"><div class="signal-fill" style="width:${s}%"></div></div></div>`;
+// Une valeur brute sous le score : « 7h42 », « 62 ms +4 », « 48 bpm ».
+function factHtml(label, value, unit = "", delta = "") {
+  const v = value == null ? "—" : `${value}${unit ? ` <span class="unit">${unit}</span>` : ""}${delta}`;
+  return `<div><dt>${label}</dt><dd>${v}</dd></div>`;
+}
+
+function hrvDeltaHtml() {
+  if (nightHrv == null || hrvBaseline == null) return "";
+  const d = Math.round(nightHrv - hrvBaseline);
+  if (!d) return "";
+  const title = t("Écart avec ta moyenne des nuits précédentes ({avg} ms)", { avg: Math.round(hrvBaseline) });
+  return ` <span class="td-delta ${d > 0 ? "up" : "down"}" title="${title}">${d > 0 ? "+" : "−"}${Math.abs(d)}</span>`;
 }
 
 function render() {
@@ -156,21 +171,26 @@ function render() {
   let accent;
   let stateLabel;
   let reco;
+  // Titre d'accueil : la reco résumée en une phrase, au ton de suggestion.
+  let headline;
   if (score >= 66) {
     level = "fresh";
     accent = "var(--route)";
     stateLabel = t("Reposé");
     reco = t("Bon jour pour une séance intense — fractionné ou seuil, si tu le sens.");
+    headline = t("Tu peux viser une séance intense, si tu le sens.");
   } else if (score >= 45) {
     level = "neutral";
     accent = "var(--accent-gold)";
     stateLabel = t("Neutre");
     reco = t("Vise une séance modérée : endurance ou footing facile en Z2.");
+    headline = t("Plutôt une séance modérée aujourd'hui.");
   } else {
     level = "tired";
     accent = "var(--signal)";
     stateLabel = t("Fatigué");
     reco = t("Lève le pied — repos ou sortie très facile en récupération active.");
+    headline = t("Journée pour lever le pied.");
   }
 
   // Séance récente : le stimulus est pris, on remplace la reco "va
@@ -182,7 +202,9 @@ function render() {
     const dur = formatDuration(effort.workout.totalTime || 0);
     const dayWord = t(effort.isToday ? "aujourd'hui" : "récemment");
     reco = t("Déjà {dur} de {name} {dayWord} — laisse ton corps assimiler : repos ou récup active (marche, mobilité). Si tu remets ça, garde-la facile.", { dur, name, dayWord });
+    headline = t("Séance encaissée : place à la récupération.");
   }
+  setHomeHeadline(headline);
 
   // Raison en une ligne = transparence, sur laquelle repose la
   // confiance. Reposé → on met en avant les points forts ; sinon les
@@ -211,33 +233,30 @@ function render() {
     reason = t(neg.length ? "À surveiller : " : "Bilan : ") + (neg.length ? neg.map((f) => f.bad) : sorted.slice(0, 1).map((f) => f.good)).join(" · ");
   }
 
-  const R = 40;
+  const R = 64;
   const C = 2 * Math.PI * R;
   const offset = C * (1 - score / 100);
 
   card.style.setProperty("--ready-accent", accent);
   card.innerHTML = `
-    <div class="readiness-head">
-      <span class="tile-icon">${icon("gauge", 18)}</span>
-      <span class="readiness-title">${t("Forme du jour")}</span>
-      ${READINESS_INFO}
+    <div class="td-ring">
+      <svg viewBox="0 0 152 152" role="img" aria-label="${t("Forme du jour {score} sur 100", { score })}">
+        <circle class="gauge-bg" cx="76" cy="76" r="${R}"></circle>
+        <circle class="gauge-fg" cx="76" cy="76" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"></circle>
+      </svg>
+      <div class="td-ring-label" aria-hidden="true"><span class="td-ring-score">${score}</span><span class="td-ring-max">/ 100</span></div>
     </div>
-    <div class="readiness-main">
-      <div class="readiness-gauge">
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <circle class="gauge-bg" cx="50" cy="50" r="${R}"></circle>
-          <circle class="gauge-fg" cx="50" cy="50" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"></circle>
-        </svg>
-        <div class="gauge-label"><span class="gauge-score">${score}</span><span class="gauge-max">/100</span></div>
+    <div class="td-ready-body">
+      <div>
+        <div class="td-head"><div class="td-title"><h2 class="td-label">${t("Forme du jour")}</h2>${READINESS_INFO}</div></div>
+        <p class="td-ready-text"><span class="td-ready-state">${stateLabel}.</span> ${reco}</p>
+        <p class="td-ready-reason">${reason}</p>
       </div>
-      <div class="readiness-body">
-        <div class="readiness-state">${stateLabel}</div>
-        <div class="readiness-reco">${reco}</div>
-        <div class="readiness-reason">${reason}</div>
-      </div>
-    </div>
-    <div class="readiness-signals">
-      ${comps.map((c) => signalBar(c.label, c.score)).join("")}
+      <dl class="td-facts">
+        ${factHtml(t("Sommeil"), sleepDuration != null ? formatDuration(sleepDuration) : null)}
+        ${factHtml(t("VFC nocturne"), nightHrv != null ? Math.round(nightHrv) : null, "ms", hrvDeltaHtml())}
+        ${factHtml(t("FC repos"), restingHr != null ? Math.round(restingHr) : null, "bpm")}
+      </dl>
     </div>
   `;
   wireInfoPops(card);

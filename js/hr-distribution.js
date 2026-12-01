@@ -23,7 +23,7 @@ const MAX_WEEKS = 12;      // nombre de semaines affichées
 // Couleurs et libellés des 5 zones FC (affichage) — mêmes teintes que le détail
 // de séance pour une lecture cohérente d'un écran à l'autre. La logique de
 // calcul vit dans training-load.js ; ici on ne garde que l'UI.
-const HR_ZONE_COLORS = ["#4fa3c9", "#49c6b5", "#e8c547", "#ff9c4a", "#e5484d"];
+export const HR_ZONE_COLORS = ["#4fa3c9", "#49c6b5", "#e8c547", "#ff9c4a", "#e5484d"];
 const HR_ZONE_NAMES = [1, 2, 3, 4, 5].map((n) => t("Zone {n}", { n }));
 
 function fetchHistory() {

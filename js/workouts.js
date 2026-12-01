@@ -1,15 +1,16 @@
 // js/workouts.js
 import { state } from "./state.js";
 import { api } from "./api.js";
-import { icon, ACTIVITY_ICONS, ACTIVITY_NAMES } from "./icons.js";
+import { icon } from "./icons.js";
 import { escapeHtml } from "./dom.js";
-import { formatDuration, formatDistance, formatClock } from "./format.js";
-import { renderLineChart } from "./charts.js";
+import { formatDistance, formatClock } from "./format.js";
 import { openWorkoutDetail } from "./workout-detail.js";
 import { recenterEditorMap } from "./route-editor.js";
 import { updateReadinessWorkouts } from "./readiness.js";
-import { updateKpiData } from "./kpi.js";
 import { loadHistory } from "./history.js";
+import { updateToday, markSynced, journalRowHtml } from "./today.js";
+import { resolveMaxHr } from "./training-load.js";
+import { renderVolumeTiles } from "./progression.js";
 import { t, getLocale } from "./i18n.js";
 
 const workoutList = document.getElementById("workout-list");
@@ -20,19 +21,6 @@ const WORKOUT_PAGE_SIZE = 20;
 let workoutOffset = 0;
 let workoutsHasMore = true;
 let workoutsLoadingMore = false;
-
-function renderTrendChart(workouts) {
-  const trendCard = document.getElementById("trend-card");
-  const trendHint = document.getElementById("trend-hint");
-  const recent = [...workouts].slice(0, 8).reverse();
-  const items = recent.map((w) => ({
-    value: (w.totalDistance || 0) / 1000,
-    label: new Date(w.startTime).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" }),
-  }));
-  const distColor = getComputedStyle(document.documentElement).getPropertyValue("--signal").trim() || "#ff6a3d";
-  renderLineChart(trendCard, items, { color: distColor, formatValue: (v) => `${v.toFixed(1)} km` });
-  if (trendHint) trendHint.textContent = items.length ? t("Distance (km) des 8 dernières séances") : "";
-}
 
 // Formule de Riegel (T2 = T1 * (D2/D1)^1.06) : on prend la course à
 // pied la plus "performante" parmi les séances récentes (celle qui
@@ -211,30 +199,12 @@ function renderCalendarHeatmap(workouts) {
   });
 }
 
+// Liste du Journal : mêmes lignes que « Journal récent » sur Aujourd'hui.
 function renderWorkoutList() {
   const workouts = latestWorkouts || [];
-  workoutList.innerHTML = workouts
-    .map((w, i) => `
-      <div class="workout-row" data-index="${i}">
-        <div class="workout-row-main">
-          <div class="activity-icon">${icon(ACTIVITY_ICONS[w.activityId] || "mountain", 19)}</div>
-          <div>
-            <div class="workout-activity">${ACTIVITY_NAMES[w.activityId] || t("Séance")}</div>
-            <div class="workout-date">${new Date(w.startTime).toLocaleDateString(getLocale(), { day: "2-digit", month: "short", year: "numeric" })}</div>
-          </div>
-        </div>
-        <div class="workout-row-metrics">
-          <div class="workout-metric"><div class="value">${formatDuration(w.totalTime || 0)}</div><div class="label">${t("Durée")}</div></div>
-          <div class="workout-metric"><div class="value">${formatDistance(w.totalDistance)}</div><div class="label">${t("Distance")}</div></div>
-          <div class="workout-metric"><div class="value">${w.totalAscent != null ? `+${Math.round(w.totalAscent)} m` : "—"}</div><div class="label">${t("D+")}</div></div>
-          <div class="workout-metric"><div class="value">${w.hrdata?.workoutAvgHR ? `${Math.round(w.hrdata.workoutAvgHR)} bpm` : "—"}</div><div class="label">${t("FC moy")}</div></div>
-        </div>
-        <div class="workout-chevron">${icon("chevronRight", 18)}</div>
-      </div>
-    `)
-    .join("");
-
-  workoutList.querySelectorAll(".workout-row").forEach((row) => {
+  const { maxHr } = resolveMaxHr(workouts);
+  workoutList.innerHTML = workouts.map((w, i) => journalRowHtml(w, i, maxHr)).join("");
+  workoutList.querySelectorAll(".td-journal-row").forEach((row) => {
     row.addEventListener("click", () => {
       const w = workouts[Number(row.dataset.index)];
       openWorkoutDetail(w.username, w.workoutKey || w.key);
@@ -252,23 +222,25 @@ export async function loadWorkouts() {
     workoutOffset = workouts.length;
     if (workouts.length < WORKOUT_PAGE_SIZE) workoutsHasMore = false;
     latestWorkouts = workouts;
-    updateKpiData({ workouts });
-    renderTrendChart(workouts);
     // Première peinture avec la page déjà chargée, puis affinage avec l'historique
     // complet (sinon calendrier et prédiction ne verraient que les 20 dernières séances).
     renderRacePredictor(workouts);
     renderCalendarHeatmap(workouts);
     updateReadinessWorkouts(workouts);
+    updateToday(workouts);
+    markSynced();
     loadHistory({ minDays: HEATMAP_DAYS })
       .then((history) => {
         renderRacePredictor(history);
         renderCalendarHeatmap(history);
         updateReadinessWorkouts(history);
+        updateToday(history, { historyComplete: true });
+        renderVolumeTiles(history, { historyComplete: true });
       })
       .catch(() => { /* on garde le rendu provisoire */ });
 
     if (!workouts.length) {
-      workoutList.innerHTML = `<div class="empty"><span class="empty-icon">${icon("mountain", 28)}</span>${t("Aucune séance trouvée.")}<br>${t("Va enregistrer une sortie avec ta montre !")}</div>`;
+      workoutList.innerHTML = `<li class="empty"><span class="empty-icon">${icon("mountain", 28)}</span>${t("Aucune séance trouvée.")}<br>${t("Va enregistrer une sortie avec ta montre !")}</li>`;
       workoutLoadMoreBtn.style.display = "none";
       return;
     }
@@ -283,7 +255,7 @@ export async function loadWorkouts() {
       recenterEditorMap(state.lastKnownWorkoutPosition);
     }
   } catch (err) {
-    workoutList.innerHTML = `<div class="empty"><span class="empty-icon">${icon("alertTriangle", 28)}</span>${escapeHtml(err.message)}</div>`;
+    workoutList.innerHTML = `<li class="empty"><span class="empty-icon">${icon("alertTriangle", 28)}</span>${escapeHtml(err.message)}</li>`;
     workoutLoadMoreBtn.style.display = "none";
   }
 }
@@ -298,8 +270,6 @@ export async function loadMoreWorkouts() {
     workoutOffset += more.length;
     if (more.length < WORKOUT_PAGE_SIZE) workoutsHasMore = false;
     latestWorkouts = (latestWorkouts || []).concat(more);
-    updateKpiData({ workouts: latestWorkouts });
-    renderTrendChart(latestWorkouts);
     renderWorkoutList();
   } catch {
     workoutsHasMore = true;
@@ -308,10 +278,6 @@ export async function loadMoreWorkouts() {
     workoutLoadMoreBtn.disabled = false;
     workoutLoadMoreBtn.textContent = t("Charger plus de séances");
   }
-}
-
-export function getLatestWorkouts() {
-  return latestWorkouts;
 }
 
 workoutLoadMoreBtn.addEventListener("click", loadMoreWorkouts);
